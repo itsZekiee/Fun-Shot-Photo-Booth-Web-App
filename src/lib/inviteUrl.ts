@@ -26,6 +26,8 @@ export function resolveServerOrigin(requestOrigin?: string | null): string {
   if (requestOrigin && /^https?:\/\//i.test(requestOrigin)) return enforceHttpsIfProd(requestOrigin);
   const app = process.env.APP_URL?.trim();
   if (app && /^https?:\/\//i.test(app)) return enforceHttpsIfProd(app);
+  const prodHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (prodHost) return `https://${prodHost.replace(/^https?:\/\//i, '').replace(/\/$/, '')}`;
   if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
   return 'http://localhost:3000';
 }

@@ -25,6 +25,13 @@ const nextConfig = {
     return [
       { source: '/:path*', headers: globalHeaders },
       {
+        source: '/og-preview.png',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=86400, s-maxage=86400' },
+          { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },
+        ],
+      },
+      {
         source: '/ffmpeg/:path*',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },

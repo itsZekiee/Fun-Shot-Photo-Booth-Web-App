@@ -49,13 +49,21 @@ export const metadata: Metadata = {
     title,
     description,
     url: '/',
-    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'Fun Shot — Dual-Column Social Photobooth' }],
+    images: [
+      {
+        url: '/og-preview.png',
+        width: 1200,
+        height: 630,
+        type: 'image/png',
+        alt: 'Fun Shot — Capture Your Story, Frame by Frame',
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',
     title,
     description,
-    images: ['/opengraph-image'],
+    images: ['/og-preview.png'],
   },
 };
 
