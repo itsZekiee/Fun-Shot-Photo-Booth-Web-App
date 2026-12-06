@@ -14,14 +14,29 @@ export function assertSafeKey(key: string) {
   if (!KEY_RE.test(key) || key.includes('..') || key.includes('//')) throw new ApiError(400, 'Invalid storage key');
 }
 
+function bucketName(): string {
+  return process.env.S3_BUCKET || process.env.S3_BUCKET_NAME || '';
+}
+
+function hasStaticCreds(): boolean {
+  return !!(process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY);
+}
+
+function hasVercelOidc(): boolean {
+  return !!process.env.AWS_ROLE_ARN;
+}
+
 export function s3Configured() {
-  return !!(process.env.S3_BUCKET && process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY);
+  return !!(bucketName() && (hasStaticCreds() || hasVercelOidc()));
 }
 
 export function storageMode(): 's3' | 'local' {
   if (s3Configured()) return 's3';
   if (process.env.NODE_ENV === 'production') {
-    throw new ApiError(500, 'Object storage is not configured (S3_BUCKET / S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY).');
+    throw new ApiError(
+      500,
+      'Object storage is not configured (connect AWS S3 via Vercel Storage or set S3_BUCKET / S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY).',
+    );
   }
   return 'local';
 }
@@ -30,8 +45,15 @@ let s3Promise: Promise<any> | null = null;
 async function s3() {
   s3Promise ??= (async () => {
     const { S3Client } = await import('@aws-sdk/client-s3');
+    if (hasVercelOidc() && !hasStaticCreds()) {
+      const { awsCredentialsProvider } = await import('@vercel/oidc-aws-credentials-provider');
+      return new S3Client({
+        region: process.env.AWS_REGION || process.env.S3_REGION || 'us-east-1',
+        credentials: awsCredentialsProvider({ roleArn: process.env.AWS_ROLE_ARN! }),
+      });
+    }
     return new S3Client({
-      region: process.env.S3_REGION || 'auto',
+      region: process.env.S3_REGION || process.env.AWS_REGION || 'auto',
       endpoint: process.env.S3_ENDPOINT || undefined,
       forcePathStyle: !!process.env.S3_ENDPOINT,
       credentials: {
@@ -65,7 +87,7 @@ export async function presignUpload(
   const { getSignedUrl } = await import('@aws-sdk/s3-request-presigner');
   const uploadUrl = await getSignedUrl(
     await s3(),
-    new PutObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: key, ContentType: contentType }),
+    new PutObjectCommand({ Bucket: bucketName(), Key: key, ContentType: contentType }),
     { expiresIn: 300 },
   );
   return { key, uploadUrl, method: 'PUT', headers: { 'Content-Type': contentType } };
@@ -80,7 +102,7 @@ export async function readUrl(key: string, opts: { publicAsset?: boolean } = {})
   }
   const { GetObjectCommand } = await import('@aws-sdk/client-s3');
   const { getSignedUrl } = await import('@aws-sdk/s3-request-presigner');
-  return getSignedUrl(await s3(), new GetObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: key }), {
+  return getSignedUrl(await s3(), new GetObjectCommand({ Bucket: bucketName(), Key: key }), {
     expiresIn: 3600,
   });
 }
@@ -96,7 +118,7 @@ export async function deleteObjects(keys: string[]): Promise<void> {
   for (let i = 0; i < safe.length; i += 900) {
     await (await s3()).send(
       new DeleteObjectsCommand({
-        Bucket: process.env.S3_BUCKET!,
+        Bucket: bucketName(),
         Delete: { Objects: safe.slice(i, i + 900).map((Key) => ({ Key })), Quiet: true },
       }),
     );
