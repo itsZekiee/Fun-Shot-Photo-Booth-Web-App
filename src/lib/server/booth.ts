@@ -18,8 +18,12 @@ import {
   ROWS,
   TEXT_ALIGNS,
   THEME_IDS,
+  normalizeFilterPreset,
+  type CustomFontFamily,
   type CustomTextConfig,
+  type DynamicFrameTemplate,
   type SessionStatus,
+  type TextAlign,
 } from '../ids';
 
 export type Side = 'LEFT' | 'RIGHT';
@@ -94,6 +98,68 @@ export function sanitizeCustomTexts(raw: unknown, existing: CustomTextConfig = {
 
 /* ------------------------------------------------------------------ lookup / auth */
 
+async function lookupDynamicTemplate(slug: string, includeInactive = false): Promise<DynamicFrameTemplate | null> {
+  if ((THEME_IDS as readonly string[]).includes(slug)) return null;
+  if (!/^[a-z0-9][a-z0-9_-]{1,62}$/.test(slug)) return null;
+  try {
+    const rows = await (await getDb()).query<{
+      id: string;
+      slug: string;
+      name: string;
+      description: string | null;
+      overlay_image_url: string;
+      thumbnail_url: string | null;
+      default_bg_color: string;
+      default_filter_preset: string;
+      default_font_family: string;
+      default_font_size: number;
+      default_text_color: string;
+      default_align: string;
+      sort_order: number;
+      is_active: boolean;
+    }>(
+      `SELECT id, slug, name, description, overlay_image_url, thumbnail_url,
+              default_bg_color, default_filter_preset, default_font_family, default_font_size,
+              default_text_color, default_align, sort_order, is_active
+       FROM frame_templates
+       WHERE slug = $1 ${includeInactive ? '' : 'AND is_active = TRUE'}
+       LIMIT 1`,
+      [slug],
+    );
+    const r = rows[0];
+    if (!r) return null;
+    const overlayImageUrl =
+      /^https?:\/\//i.test(r.overlay_image_url) || r.overlay_image_url.startsWith('/')
+        ? r.overlay_image_url
+        : await readUrl(r.overlay_image_url, { publicAsset: true });
+    const thumbnailUrl = r.thumbnail_url
+      ? /^https?:\/\//i.test(r.thumbnail_url) || r.thumbnail_url.startsWith('/')
+        ? r.thumbnail_url
+        : await readUrl(r.thumbnail_url, { publicAsset: true })
+      : null;
+    return {
+      id: r.id,
+      slug: r.slug,
+      name: r.name,
+      description: r.description,
+      overlayImageUrl,
+      thumbnailUrl,
+      defaultBgColor: HEX_COLOR_RE.test(r.default_bg_color) ? r.default_bg_color : '#111111',
+      defaultFilterPreset: normalizeFilterPreset(r.default_filter_preset, 'natural'),
+      defaultFontFamily: (CUSTOM_FONTS as readonly string[]).includes(r.default_font_family)
+        ? (r.default_font_family as CustomFontFamily)
+        : 'Playfair Display',
+      defaultFontSize: Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, r.default_font_size || 36)),
+      defaultTextColor: HEX_COLOR_RE.test(r.default_text_color) ? r.default_text_color : '#1A1A1A',
+      defaultAlign: (TEXT_ALIGNS as readonly string[]).includes(r.default_align) ? (r.default_align as TextAlign) : 'center',
+      sortOrder: r.sort_order,
+      isActive: r.is_active,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function createSession(opts: {
   frameTemplateId?: unknown;
   filterPreset?: unknown;
@@ -101,16 +167,33 @@ export async function createSession(opts: {
   customTexts?: unknown;
   showDateStamp?: unknown;
 } = {}) {
-  const frame =
-    typeof opts.frameTemplateId === 'string' && (THEME_IDS as readonly string[]).includes(opts.frameTemplateId)
-      ? opts.frameTemplateId
-      : 'torn_paper_bw';
+  let frame = 'torn_paper_bw';
+  let dynTpl: DynamicFrameTemplate | null = null;
+  if (typeof opts.frameTemplateId === 'string') {
+    if ((THEME_IDS as readonly string[]).includes(opts.frameTemplateId)) {
+      frame = opts.frameTemplateId;
+    } else {
+      dynTpl = await lookupDynamicTemplate(opts.frameTemplateId, false);
+      if (dynTpl) frame = dynTpl.slug;
+    }
+  }
   const filter =
     typeof opts.filterPreset === 'string' && (FILTER_IDS as readonly string[]).includes(opts.filterPreset)
       ? opts.filterPreset
-      : (DEFAULT_FILTER[frame] ?? 'bw_classic');
-  const bgColor = typeof opts.frameBgColor === 'string' && HEX_COLOR_RE.test(opts.frameBgColor) ? opts.frameBgColor : '#111111';
-  const texts = opts.customTexts ? sanitizeCustomTexts(opts.customTexts) : {};
+      : (dynTpl?.defaultFilterPreset ?? DEFAULT_FILTER[frame] ?? 'natural');
+  const bgColor =
+    typeof opts.frameBgColor === 'string' && HEX_COLOR_RE.test(opts.frameBgColor)
+      ? opts.frameBgColor
+      : (dynTpl?.defaultBgColor ?? '#111111');
+  const defaultTexts: CustomTextConfig = dynTpl
+    ? {
+        fontFamily: dynTpl.defaultFontFamily,
+        fontSize: dynTpl.defaultFontSize,
+        textColor: dynTpl.defaultTextColor,
+        align: dynTpl.defaultAlign,
+      }
+    : {};
+  const texts = opts.customTexts ? sanitizeCustomTexts(opts.customTexts, defaultTexts) : defaultTexts;
   const showDate = opts.showDateStamp === undefined ? true : !!opts.showDateStamp;
 
   const token = newToken();
@@ -122,7 +205,7 @@ export async function createSession(opts: {
          VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7) RETURNING id`,
         [newSlug(), hashToken(token), frame, bgColor, filter, JSON.stringify(texts), showDate],
       );
-      void trackServerEvent('session_created', { themeId: frame, filterPreset: filter });
+      void trackServerEvent('session_created', { themeId: frame, filterPreset: filter }, rows[0].id);
       return { sessionId: rows[0].id, p1Token: token, frameTemplateId: frame, filterPreset: filter };
     } catch (e: any) {
       if (e?.code !== '23505') throw e;
@@ -187,7 +270,10 @@ export async function frameViews(sessionId: string): Promise<FrameView[]> {
 }
 
 export async function sessionView(s: SessionRow, opts: { includeSlug: boolean; includeEmails?: boolean }) {
-  const customFrameUrl = s.custom_frame_url ? await readUrl(s.custom_frame_url) : null;
+  const [customFrameUrl, dynamicTemplate] = await Promise.all([
+    s.custom_frame_url ? readUrl(s.custom_frame_url) : Promise.resolve(null),
+    lookupDynamicTemplate(s.frame_template_id, true),
+  ]);
   return {
     ...(opts.includeSlug ? { shareSlug: s.share_slug } : {}),
     ...(opts.includeEmails
@@ -195,6 +281,7 @@ export async function sessionView(s: SessionRow, opts: { includeSlug: boolean; i
       : { hasHostEmail: !!s.p1_email }),
     status: s.status,
     frameTemplateId: s.frame_template_id,
+    dynamicTemplate,
     customFrameUrl,
     frameBgColor: s.frame_bg_color || '#111111',
     filterPreset: s.filter_preset,
@@ -279,7 +366,7 @@ export async function confirmHost(s: SessionRow) {
     `UPDATE booth_sessions SET status='READY_TO_SHARE', p1_completed_at=NOW() WHERE id=$1 AND status='DRAFT_P1_SHOOTING'`,
     [s.id],
   );
-  void trackServerEvent('p1_column_locked', { themeId: s.frame_template_id });
+  void trackServerEvent('p1_column_locked', { themeId: s.frame_template_id }, s.id);
   return s.share_slug;
 }
 
@@ -297,7 +384,7 @@ export async function completePartner(s: SessionRow) {
     `UPDATE booth_sessions SET status='COMPLETED', p2_completed_at=NOW() WHERE id=$1 AND status IN ('P2_IN_PROGRESS','READY_TO_SHARE')`,
     [s.id],
   );
-  void trackServerEvent('p2_completed', { themeId: s.frame_template_id });
+  void trackServerEvent('p2_completed', { themeId: s.frame_template_id }, s.id);
 }
 
 /* ------------------------------------------------------------------ invite email */
@@ -342,7 +429,7 @@ export async function sendInviteEmail(
      WHERE id=$3 RETURNING ${TS('invite_sent_at')}`,
     [p2Email, p1Email, s.id],
   );
-  void trackServerEvent('invite_email_sent', { provider: result.provider });
+  void trackServerEvent('invite_email_sent', { provider: result.provider }, s.id);
 
   return { sent: result.sent, provider: result.provider, inviteSentAt: rows[0]?.invite_sent_at ?? new Date().toISOString() };
 }
@@ -369,8 +456,12 @@ export async function updateSettings(s: SessionRow, patch: SettingsPatch) {
   };
 
   if (patch.frameTemplateId !== undefined) {
-    if (!(THEME_IDS as readonly string[]).includes(patch.frameTemplateId as string)) throw new ApiError(400, 'Unknown frame template');
-    add('frame_template_id', patch.frameTemplateId);
+    const idStr = String(patch.frameTemplateId);
+    if (!(THEME_IDS as readonly string[]).includes(idStr)) {
+      const dyn = await lookupDynamicTemplate(idStr, false);
+      if (!dyn) throw new ApiError(400, 'Unknown frame template');
+    }
+    add('frame_template_id', idStr);
   }
 
   let oldCustomFrameToDelete: string | null = null;
@@ -530,11 +621,11 @@ export async function submitFeedback(s: SessionRow, input: FeedbackInput, origin
     if (old[0] && old[0].composite_image_url !== compositeKey) await deleteObjects([old[0].composite_image_url]);
     await rotateGallery();
     published = true;
-    void trackServerEvent('gallery_opted_in', { themeId: s.frame_template_id });
+    void trackServerEvent('gallery_opted_in', { themeId: s.frame_template_id }, s.id);
     revalidatePath('/');
     revalidatePath('/gallery');
   }
-  void trackServerEvent('feedback_submitted', { rating, themeId: s.frame_template_id });
+  void trackServerEvent('feedback_submitted', { rating, themeId: s.frame_template_id }, s.id);
 
   // Automated thank-you email to Person 1 if an email address is on file
   let thankYouSent = false;

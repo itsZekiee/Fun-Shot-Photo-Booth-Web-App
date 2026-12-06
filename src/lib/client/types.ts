@@ -1,4 +1,4 @@
-import type { CustomTextConfig, FilterId, SessionStatus } from '../ids';
+import type { CustomTextConfig, DynamicFrameTemplate, FilterId, SessionStatus } from '../ids';
 
 export interface FrameView {
   side: 'LEFT' | 'RIGHT';
@@ -14,6 +14,7 @@ export interface SessionView {
   hasHostEmail?: boolean;
   status: SessionStatus;
   frameTemplateId: string;
+  dynamicTemplate?: DynamicFrameTemplate | null;
   customFrameUrl: string | null;
   frameBgColor: string;
   filterPreset: FilterId;

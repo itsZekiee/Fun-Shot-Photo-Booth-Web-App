@@ -47,7 +47,7 @@ export function ExportStudio({ slug, session, onDeleted }: Props) {
 
   const leftImgs = useImages(columnUrls(session.frames, 'LEFT'));
   const rightImgs = useImages(columnUrls(session.frames, 'RIGHT'));
-  const customFrameImg = useSingleImage(session.customFrameUrl);
+  const customFrameImg = useSingleImage(session.dynamicTemplate?.overlayImageUrl ?? session.customFrameUrl);
   const date = useMemo(() => (session.p2CompletedAt ? new Date(session.p2CompletedAt) : new Date()), [session.p2CompletedAt]);
 
   useEffect(() => {

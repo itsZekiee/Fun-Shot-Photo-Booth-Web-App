@@ -13,12 +13,17 @@ export const ANALYTICS_EVENTS = [
 export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[number];
 
 const ALLOWED_META_KEYS = new Set(['themeId', 'filterPreset', 'format', 'hasSong', 'rating', 'provider']);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Records strictly non-PII lifecycle analytics events (never stores emails, IPs, names, or URLs).
  * Never throws so analytics never disrupts user workflows.
  */
-export async function trackServerEvent(eventName: AnalyticsEventName, rawMeta: Record<string, unknown> = {}) {
+export async function trackServerEvent(
+  eventName: AnalyticsEventName,
+  rawMeta: Record<string, unknown> = {},
+  sessionId?: string | null,
+) {
   const safeMeta: Record<string, string | number | boolean> = {};
   for (const [k, v] of Object.entries(rawMeta)) {
     if (!ALLOWED_META_KEYS.has(k)) continue;
@@ -26,10 +31,12 @@ export async function trackServerEvent(eventName: AnalyticsEventName, rawMeta: R
     else if (typeof v === 'number' && Number.isFinite(v)) safeMeta[k] = v;
     else if (typeof v === 'boolean') safeMeta[k] = v;
   }
+  const safeSessionId = sessionId && UUID_RE.test(sessionId) ? sessionId : null;
+  const payload = JSON.stringify(safeMeta);
   try {
     await (await getDb()).query(
-      `INSERT INTO analytics_events (event_name, meta) VALUES ($1, $2::jsonb)`,
-      [eventName, JSON.stringify(safeMeta)],
+      `INSERT INTO analytics_events (event_name, session_id, metadata, meta) VALUES ($1, $2, $3::jsonb, $3::jsonb)`,
+      [eventName, safeSessionId, payload],
     );
   } catch (e) {
     console.warn('[analytics] skipped event', eventName, e);

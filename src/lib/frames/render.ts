@@ -309,7 +309,7 @@ export function renderSlotOverlaySlice(
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, dw, dh);
 
-  if (themeId === 'custom_upload') {
+  if (getTheme(themeId).id === 'custom_upload') {
     if (!customFrameImage || customFrameMode === 'border') {
       // Only draw a delicate outer border keyline; keep interior 100% clear for the webcam
       ctx.strokeStyle = 'rgba(255,255,255,0.65)';

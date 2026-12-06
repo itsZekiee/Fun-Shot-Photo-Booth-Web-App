@@ -604,4 +604,5 @@ export const THEMES: Record<ThemeId, ThemeDef> = {
 
 export const BUILTIN_THEME_LIST: ThemeDef[] = [tornPaper, retro35, popArt, valentines, y2k];
 export const THEME_LIST: ThemeDef[] = [tornPaper, retro35, popArt, valentines, y2k, customUpload];
-export const getTheme = (id: string): ThemeDef => THEMES[id as ThemeId] ?? tornPaper;
+/** Falls back to customUpload for dynamic DB-backed template slugs so they use the PNG/WebP overlay pipeline. */
+export const getTheme = (id: string): ThemeDef => THEMES[id as ThemeId] ?? customUpload;

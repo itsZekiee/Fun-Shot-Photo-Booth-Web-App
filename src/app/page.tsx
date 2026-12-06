@@ -3,20 +3,23 @@ import { FrameStudioShowcase } from '@/components/FrameStudioShowcase';
 import { HowItWorks } from '@/components/HowItWorks';
 import { CommunityGallery } from '@/components/CommunityGallery';
 import { galleryCap, listGallery, type GalleryItem } from '@/lib/server/booth';
+import { listFrameTemplates } from '@/lib/server/admin';
+import type { DynamicFrameTemplate } from '@/lib/ids';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Home() {
   let items: GalleryItem[] = [];
+  let dynamicTemplates: DynamicFrameTemplate[] = [];
   try {
-    items = await listGallery();
+    [items, dynamicTemplates] = await Promise.all([listGallery(), listFrameTemplates(false)]);
   } catch (e) {
-    console.error('[gallery] unavailable, showing samples', e);
+    console.error('[home] data load degraded, falling back to defaults', e);
   }
   return (
     <>
       <Hero />
-      <FrameStudioShowcase />
+      <FrameStudioShowcase dynamicTemplates={dynamicTemplates} />
       <HowItWorks />
       <CommunityGallery items={items} cap={galleryCap()} />
     </>

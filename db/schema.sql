@@ -72,14 +72,42 @@ ALTER TABLE booth_sessions ADD COLUMN IF NOT EXISTS invite_sent_at TIMESTAMP NUL
 ALTER TABLE booth_sessions ADD COLUMN IF NOT EXISTS custom_frame_url TEXT NULL;
 ALTER TABLE booth_sessions ADD COLUMN IF NOT EXISTS frame_bg_color VARCHAR(16) NOT NULL DEFAULT '#111111';
 ALTER TABLE session_feedback ADD COLUMN IF NOT EXISTS thank_you_email_sent_at TIMESTAMP NULL;
+ALTER TABLE session_feedback ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMP NULL;
+
+CREATE TABLE IF NOT EXISTS frame_templates (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug VARCHAR(64) UNIQUE NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  description VARCHAR(255) NULL,
+  overlay_image_url TEXT NOT NULL,
+  thumbnail_url TEXT NULL,
+  default_bg_color VARCHAR(16) NOT NULL DEFAULT '#111111',
+  default_filter_preset VARCHAR(40) NOT NULL DEFAULT 'none',
+  default_font_family VARCHAR(64) NOT NULL DEFAULT 'Playfair Display',
+  default_font_size INT NOT NULL DEFAULT 36,
+  default_text_color VARCHAR(16) NOT NULL DEFAULT '#1A1A1A',
+  default_align VARCHAR(16) NOT NULL DEFAULT 'center',
+  sort_order INT NOT NULL DEFAULT 100,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
 
 CREATE TABLE IF NOT EXISTS analytics_events (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  event_name VARCHAR(48) NOT NULL,
+  event_name VARCHAR(64) NOT NULL,
+  session_id UUID NULL REFERENCES booth_sessions(id) ON DELETE SET NULL,
+  metadata JSONB NOT NULL DEFAULT '{}',
   meta JSONB NOT NULL DEFAULT '{}',
   created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
+-- Additive idempotent migrations for analytics_events on pre-existing deployments
+ALTER TABLE analytics_events ALTER COLUMN event_name TYPE VARCHAR(64);
+ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS session_id UUID NULL REFERENCES booth_sessions(id) ON DELETE SET NULL;
+ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS meta JSONB NOT NULL DEFAULT '{}';
+
 CREATE INDEX IF NOT EXISTS idx_booth_sessions_expires_at ON booth_sessions (expires_at);
 CREATE INDEX IF NOT EXISTS idx_gallery_created_at ON public_gallery_items (created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_analytics_event_name ON analytics_events (event_name, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_frame_templates_active_sort ON frame_templates (is_active, sort_order ASC, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_analytics_events_name_created ON analytics_events (event_name, created_at DESC);

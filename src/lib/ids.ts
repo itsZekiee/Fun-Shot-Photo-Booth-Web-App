@@ -7,6 +7,33 @@ export type ThemeId = (typeof THEME_IDS)[number];
 export const FILTER_IDS = ['natural', 'bw_classic', 'bw_contrast', 'vibrant_pop', 'rosy_glow', 'cool_flash'] as const;
 export type FilterId = (typeof FILTER_IDS)[number];
 
+/** Normalizes legacy/DB filter aliases (e.g. 'none' -> 'natural', 'bw_high_contrast' -> 'bw_contrast'). */
+export function normalizeFilterPreset(v: unknown, fallback: FilterId = 'natural'): FilterId {
+  if (typeof v !== 'string') return fallback;
+  if (v === 'none') return 'natural';
+  if (v === 'bw_high_contrast') return 'bw_contrast';
+  return (FILTER_IDS as readonly string[]).includes(v) ? (v as FilterId) : fallback;
+}
+
+export interface DynamicFrameTemplate {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  overlayImageUrl: string;
+  overlayStorageKey?: string;
+  thumbnailUrl: string | null;
+  defaultBgColor: string;
+  defaultFilterPreset: FilterId;
+  defaultFontFamily: CustomFontFamily;
+  defaultFontSize: number;
+  defaultTextColor: string;
+  defaultAlign: TextAlign;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt?: string;
+}
+
 export const FILTER_LABELS: Record<FilterId, string> = {
   natural: 'Natural Color',
   bw_classic: 'Classic B&W',

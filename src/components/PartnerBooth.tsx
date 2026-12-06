@@ -46,7 +46,7 @@ export function PartnerBooth({ slug }: { slug: string }) {
   const serverRight = useMemo(() => columnUrls(session?.frames ?? [], 'RIGHT'), [session?.frames]);
   const mine = [0, 1, 2, 3].map((i) => local[i] ?? serverRight[i]);
   const leftImgs = useImages(left);
-  const customFrameImg = useSingleImage(session?.customFrameUrl);
+  const customFrameImg = useSingleImage(session?.dynamicTemplate?.overlayImageUrl ?? session?.customFrameUrl);
 
   const onShoot = async (row: number, blob: Blob) => {
     const url = URL.createObjectURL(blob);

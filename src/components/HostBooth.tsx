@@ -7,7 +7,7 @@ import { columnUrls, type SessionView } from '@/lib/client/types';
 import { useImages, useSingleImage } from '@/lib/client/useImages';
 import { getTheme } from '@/lib/frames/themes';
 import { buildClientInviteUrl } from '@/lib/inviteUrl';
-import type { FilterId } from '@/lib/ids';
+import type { DynamicFrameTemplate, FilterId } from '@/lib/ids';
 import { ColumnShooter } from './ColumnShooter';
 import { FrameCustomizerControls, type CustomizerValues } from './FrameCustomizerControls';
 import { MusicPicker, type MusicSelection } from './MusicPicker';
@@ -38,6 +38,7 @@ export function HostBooth({ id }: { id: string }) {
   const [copied, setCopied] = useState(false);
 
   // Post-lock Person 1 customization studio state
+  const [dynamicTemplates, setDynamicTemplates] = useState<DynamicFrameTemplate[]>([]);
   const [themeId, setThemeId] = useState<string>('torn_paper_bw');
   const [filter, setFilter] = useState<FilterId>('bw_classic');
   const [values, setValues] = useState<CustomizerValues | null>(null);
@@ -171,13 +172,44 @@ export function HostBooth({ id }: { id: string }) {
   const mine = [0, 1, 2, 3].map((i) => local[i] ?? serverLeft[i]);
   const mineImgs = useImages(mine);
   const partnerImgs = useImages(serverRight);
-  const customFrameImg = useSingleImage(customFrameUrl);
+
+  useEffect(() => {
+    api<{ templates: DynamicFrameTemplate[] }>('/api/frames')
+      .then((r) => setDynamicTemplates(r.templates ?? []))
+      .catch(() => {});
+  }, []);
+
+  const activeDynamic = useMemo(
+    () =>
+      dynamicTemplates.find((t) => t.slug === themeId) ??
+      (session?.dynamicTemplate?.slug === themeId ? session.dynamicTemplate : null),
+    [dynamicTemplates, themeId, session?.dynamicTemplate],
+  );
+  const effectiveOverlayUrl = activeDynamic?.overlayImageUrl ?? (themeId === 'custom_upload' ? customFrameUrl : null);
+  const customFrameImg = useSingleImage(effectiveOverlayUrl);
   const theme = getTheme(themeId);
 
   const pickTheme = (nextId: string) => {
     const old = getTheme(themeId);
     const next = getTheme(nextId);
+    const nextDyn = dynamicTemplates.find((t) => t.slug === nextId);
     setThemeId(nextId);
+    if (nextDyn) {
+      setFilter(nextDyn.defaultFilterPreset);
+      setValues((v) =>
+        v
+          ? {
+              ...v,
+              frameBgColor: nextDyn.defaultBgColor,
+              fontFamily: nextDyn.defaultFontFamily,
+              fontSize: nextDyn.defaultFontSize,
+              textColor: nextDyn.defaultTextColor,
+              align: nextDyn.defaultAlign,
+            }
+          : v,
+      );
+      return;
+    }
     setValues((v) =>
       v
         ? {
@@ -476,7 +508,7 @@ export function HostBooth({ id }: { id: string }) {
 
               <div className="space-y-3">
                 <p className="text-xs font-medium text-ink/65">Theme &amp; filter</p>
-                <ThemeChips value={themeId} onChange={pickTheme} />
+                <ThemeChips value={themeId} onChange={pickTheme} dynamicTemplates={dynamicTemplates} />
                 <FilterChips value={filter} onChange={setFilter} />
               </div>
 

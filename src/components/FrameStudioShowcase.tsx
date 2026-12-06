@@ -2,10 +2,45 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { THEME_LIST } from '@/lib/frames/themes';
-import { FILTER_LABELS } from '@/lib/ids';
+import { FILTER_LABELS, type DynamicFrameTemplate } from '@/lib/ids';
+import { useSingleImage } from '@/lib/client/useImages';
 import { SampleStrip } from './StripCanvas';
 
-export function FrameStudioShowcase() {
+function DynamicSampleCard({ tpl }: { tpl: DynamicFrameTemplate }) {
+  const overlayImg = useSingleImage(tpl.overlayImageUrl);
+  return (
+    <article className="w-[205px] shrink-0 snap-start sm:w-[225px]">
+      <Link
+        href={`/booth?frame=${encodeURIComponent(tpl.slug)}`}
+        className="group block w-full rounded-3xl border border-hairline bg-cream/40 p-4 text-left transition hover:-translate-y-1 hover:border-ink/45 hover:bg-cream"
+      >
+        <div className="mx-auto w-full overflow-hidden rounded-[4px] shadow-card">
+          <SampleStrip
+            themeId={tpl.slug}
+            scale={0.22}
+            overrides={{
+              filter: tpl.defaultFilterPreset,
+              frameBgColor: tpl.defaultBgColor,
+              customFrameImage: overlayImg,
+              fontFamily: tpl.defaultFontFamily,
+              fontSize: tpl.defaultFontSize,
+              textColor: tpl.defaultTextColor,
+              align: tpl.defaultAlign,
+            }}
+          />
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-2">
+          <h3 className="truncate text-sm font-semibold text-ink">{tpl.name}</h3>
+          <span className="text-xs text-ink/45 transition group-hover:translate-x-0.5 group-hover:text-ink">→</span>
+        </div>
+        <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-ink/55">2×4 Dual Strip • 1200×3200px</p>
+        <p className="mt-1.5 text-[11px] leading-snug text-ink/55">{FILTER_LABELS[tpl.defaultFilterPreset]}</p>
+      </Link>
+    </article>
+  );
+}
+
+export function FrameStudioShowcase({ dynamicTemplates = [] }: { dynamicTemplates?: DynamicFrameTemplate[] }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState({ start: true, end: false });
 
@@ -19,7 +54,7 @@ export function FrameStudioShowcase() {
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, [measure]);
+  }, [measure, dynamicTemplates.length]);
 
   const go = (dir: 1 | -1) => {
     const el = scroller.current;
@@ -40,7 +75,7 @@ export function FrameStudioShowcase() {
             <h2 className="mt-3 font-display text-4xl font-semibold md:text-5xl">Choose or Upload Your Frame</h2>
           </div>
           <p className="max-w-md text-sm leading-relaxed text-ink/65">
-            Pick one of five built-in themes or upload your own transparent PNG overlay inside the booth.
+            Pick one of our studio themes or upload your own transparent PNG overlay inside the booth.
           </p>
         </div>
 
@@ -66,6 +101,9 @@ export function FrameStudioShowcase() {
                   <p className="mt-1.5 text-[11px] leading-snug text-ink/55">{FILTER_LABELS[t.defaultFilter]}</p>
                 </Link>
               </article>
+            ))}
+            {dynamicTemplates.map((tpl) => (
+              <DynamicSampleCard key={tpl.id} tpl={tpl} />
             ))}
           </div>
           <button type="button" aria-label="Next frames" className={arrow} onClick={() => go(1)} disabled={edge.end}>
