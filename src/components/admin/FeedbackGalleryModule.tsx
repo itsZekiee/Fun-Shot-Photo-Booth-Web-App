@@ -234,6 +234,9 @@ export function FeedbackGalleryModule() {
             <h2 className="mt-1 font-display text-2xl font-semibold text-ink">Feedback Inbox</h2>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => void load()} disabled={loading} className="ghost-btn px-3.5 py-2 text-xs">
+              {loading ? 'Refreshing…' : 'Refresh'}
+            </button>
             <button type="button" onClick={exportCsv} disabled={!feedback?.items.length} className="ghost-btn px-3.5 py-2 text-xs">
               Export CSV
             </button>

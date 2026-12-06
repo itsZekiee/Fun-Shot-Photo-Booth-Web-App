@@ -30,9 +30,6 @@ async function init(): Promise<Db> {
       max: 3,
       ...(isLocal ? {} : { ssl: { rejectUnauthorized: false } }),
     });
-    pool.on('connect', (c) => {
-      c.query("SET TIME ZONE 'UTC'").catch(() => {});
-    });
     db = {
       mode: 'postgres',
       query: async (t, p) => (await pool.query(t, p as any[])).rows,

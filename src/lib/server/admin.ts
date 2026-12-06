@@ -228,7 +228,7 @@ export async function getAdminAnalytics(days = 30): Promise<AdminAnalyticsPayloa
 
 export interface AdminFeedbackItem {
   id: string;
-  sessionId: string;
+  sessionId: string | null;
   shareSlug: string;
   frameTemplateId: string;
   rating: number;
@@ -261,7 +261,7 @@ export async function listAdminFeedback(opts: { filter?: string; search?: string
   const db = await getDb();
   const rows = await db.query<{
     id: string;
-    session_id: string;
+    session_id: string | null;
     share_slug: string;
     frame_template_id: string;
     rating: number;
@@ -277,12 +277,14 @@ export async function listAdminFeedback(opts: { filter?: string; search?: string
     featured_slot_index: number | null;
   }>(
     `SELECT
-       f.id, f.session_id, s.share_slug, s.frame_template_id,
+       f.id, f.session_id,
+       COALESCE(s.share_slug, f.share_slug, 'deleted') AS share_slug,
+       COALESCE(s.frame_template_id, f.frame_template_id, 'unknown') AS frame_template_id,
        f.rating, f.tags, f.comment, f.display_name, f.consent_public_gallery,
        ${TS('f.thank_you_email_sent_at')}, ${TS('f.reviewed_at')}, ${TS('f.created_at')},
        g.id AS gallery_item_id, g.composite_image_url, g.featured_slot_index
      FROM session_feedback f
-     JOIN booth_sessions s ON s.id = f.session_id
+     LEFT JOIN booth_sessions s ON s.id = f.session_id
      LEFT JOIN public_gallery_items g ON g.session_id = f.session_id
      ORDER BY f.created_at DESC
      LIMIT 300`,

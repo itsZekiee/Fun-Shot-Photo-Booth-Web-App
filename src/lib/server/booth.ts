@@ -599,9 +599,9 @@ export async function submitFeedback(s: SessionRow, input: FeedbackInput, origin
   }
 
   const fbRows = await db.query<{ id: string }>(
-    `INSERT INTO session_feedback (session_id, rating, tags, comment, display_name, consent_public_gallery)
-     VALUES ($1,$2,$3::jsonb,$4,$5,$6) RETURNING id`,
-    [s.id, rating, JSON.stringify(tags), comment, name, consent],
+    `INSERT INTO session_feedback (session_id, share_slug, frame_template_id, rating, tags, comment, display_name, consent_public_gallery)
+     VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8) RETURNING id`,
+    [s.id, s.share_slug, s.frame_template_id, rating, JSON.stringify(tags), comment, name, consent],
   );
   const feedbackId = fbRows[0]?.id;
 

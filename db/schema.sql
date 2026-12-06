@@ -45,13 +45,16 @@ CREATE TABLE IF NOT EXISTS booth_frames (
 
 CREATE TABLE IF NOT EXISTS session_feedback (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  session_id UUID NOT NULL REFERENCES booth_sessions(id) ON DELETE CASCADE,
+  session_id UUID NULL REFERENCES booth_sessions(id) ON DELETE SET NULL,
+  share_slug VARCHAR(16) NULL,
+  frame_template_id VARCHAR(64) NULL,
   rating INT NOT NULL CHECK (rating BETWEEN 1 AND 5),
   tags JSONB NOT NULL DEFAULT '[]',
   comment TEXT NULL,
   display_name VARCHAR(80) NULL,
   consent_public_gallery BOOLEAN NOT NULL DEFAULT FALSE,
   thank_you_email_sent_at TIMESTAMP NULL,
+  reviewed_at TIMESTAMP NULL,
   created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
@@ -73,6 +76,12 @@ ALTER TABLE booth_sessions ADD COLUMN IF NOT EXISTS custom_frame_url TEXT NULL;
 ALTER TABLE booth_sessions ADD COLUMN IF NOT EXISTS frame_bg_color VARCHAR(16) NOT NULL DEFAULT '#111111';
 ALTER TABLE session_feedback ADD COLUMN IF NOT EXISTS thank_you_email_sent_at TIMESTAMP NULL;
 ALTER TABLE session_feedback ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMP NULL;
+ALTER TABLE session_feedback ADD COLUMN IF NOT EXISTS share_slug VARCHAR(16) NULL;
+ALTER TABLE session_feedback ADD COLUMN IF NOT EXISTS frame_template_id VARCHAR(64) NULL;
+ALTER TABLE session_feedback ALTER COLUMN session_id DROP NOT NULL;
+ALTER TABLE session_feedback DROP CONSTRAINT IF EXISTS session_feedback_session_id_fkey;
+ALTER TABLE session_feedback ADD CONSTRAINT session_feedback_session_id_fkey
+  FOREIGN KEY (session_id) REFERENCES booth_sessions(id) ON DELETE SET NULL;
 
 CREATE TABLE IF NOT EXISTS frame_templates (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
