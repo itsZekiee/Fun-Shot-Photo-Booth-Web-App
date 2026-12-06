@@ -7,7 +7,16 @@ export function Footer() {
       <div className="mx-auto max-w-7xl px-5 py-16 md:px-10">
         <div className="grid gap-10 md:grid-cols-3">
           <div>
-            <p className="font-display text-base font-semibold tracking-[0.34em]">FUN SHOT</p>
+            <Link href="/" className="inline-flex items-center" aria-label="Fun Shot home">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo.png"
+                alt="Fun Shot — Frame Your Moments"
+                width={600}
+                height={143}
+                className="h-10 w-auto"
+              />
+            </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink/65">
               A free, open-source dual-column photobooth for friends and long-distance duos. No accounts, no subscriptions, no fees.
             </p>

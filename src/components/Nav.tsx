@@ -18,10 +18,18 @@ export function Nav() {
       <nav className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 md:px-10" aria-label="Main">
         <Link
           href="/"
-          className="font-display text-lg font-semibold tracking-[0.34em] text-ink"
+          className="inline-flex items-center"
+          aria-label="Fun Shot home"
           onClick={() => setOpen(false)}
         >
-          FUN SHOT
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo.png"
+            alt="Fun Shot — Frame Your Moments"
+            width={600}
+            height={143}
+            className="h-9 w-auto md:h-10"
+          />
         </Link>
         <ul className="hidden items-center gap-8 text-[11px] font-medium uppercase tracking-[0.2em] text-ink/80 md:flex">
           {links.map((l) => (
