@@ -1,3 +1,4 @@
+import { ApiError } from './http';
 import { SCHEMA_SQL } from './schema.generated';
 
 export type Row = Record<string, any>;
@@ -18,12 +19,17 @@ const SEED_TRACKS = [
 const g = globalThis as unknown as { __funshotDb?: Promise<Db> };
 
 async function init(): Promise<Db> {
-  const url = process.env.DATABASE_URL;
+  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_PRISMA_URL;
   let db: Db;
 
   if (url) {
     const { Pool } = await import('pg');
-    const pool = new Pool({ connectionString: url, max: 3 });
+    const isLocal = /localhost|127\.0\.0\.1|::1/i.test(url) || /sslmode=disable/i.test(url);
+    const pool = new Pool({
+      connectionString: url,
+      max: 3,
+      ...(isLocal ? {} : { ssl: { rejectUnauthorized: false } }),
+    });
     pool.on('connect', (c) => {
       c.query("SET TIME ZONE 'UTC'").catch(() => {});
     });
@@ -35,7 +41,7 @@ async function init(): Promise<Db> {
       },
     };
   } else if (process.env.NODE_ENV === 'production') {
-    throw new Error('DATABASE_URL is required in production.');
+    throw new ApiError(503, 'Database not configured: add DATABASE_URL (or connect Neon/Supabase Postgres) in Vercel Environment Variables.');
   } else {
     // Zero-config local dev: embedded real Postgres (WASM) persisted to ./.data/pglite
     const { mkdirSync } = await import('node:fs');
