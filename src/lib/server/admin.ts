@@ -16,7 +16,10 @@ import {
   type TextAlign,
 } from '../ids';
 
-const TS = (c: string) => `to_char(${c}, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS ${c}`;
+const TS = (c: string) => {
+  const alias = c.includes('.') ? c.split('.').pop()! : c;
+  return `to_char(${c}, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS ${alias}`;
+};
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TEMPLATE_SLUG_RE = /^[a-z0-9][a-z0-9_-]{1,62}$/;
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
