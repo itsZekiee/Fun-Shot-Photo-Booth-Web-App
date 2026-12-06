@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { ApiError } from './http';
@@ -41,6 +42,38 @@ export function storageMode(): 's3' | 'local' {
   return 'local';
 }
 
+function proxySecret(): string {
+  return (
+    process.env.ADMIN_SESSION_SECRET ||
+    process.env.TOKEN_PEPPER ||
+    process.env.S3_SECRET_ACCESS_KEY ||
+    process.env.AWS_ROLE_ARN ||
+    'funshot-storage-proxy-dev'
+  );
+}
+
+export function signStorageToken(method: 'GET' | 'PUT', key: string, exp: number, contentType = ''): string {
+  return createHmac('sha256', proxySecret())
+    .update(`${method}:${key}:${exp}:${contentType}`)
+    .digest('base64url');
+}
+
+export function verifyStorageToken(
+  method: 'GET' | 'PUT',
+  key: string,
+  expRaw: string | null,
+  sig: string | null,
+  contentType = '',
+): boolean {
+  if (!expRaw || !sig) return false;
+  const exp = Number(expRaw);
+  if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) return false;
+  const expected = signStorageToken(method, key, exp, contentType);
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 let s3Promise: Promise<any> | null = null;
 async function s3() {
   s3Promise ??= (async () => {
@@ -72,7 +105,11 @@ export interface PresignedUpload {
   headers: Record<string, string>;
 }
 
-/** Pre-signed PUT: the browser uploads straight to S3/R2, never through a serverless function body. */
+/**
+ * Issues a short-lived signed PUT URL.
+ * Uses a same-origin HMAC-signed proxy (`/api/storage/...`) in S3 mode so browser uploads
+ * never fail due to missing S3 bucket CORS policies.
+ */
 export async function presignUpload(
   key: string,
   contentType: string,
@@ -83,28 +120,58 @@ export async function presignUpload(
   if (storageMode() === 'local') {
     return { key, uploadUrl: `/api/dev-storage/${key}`, method: 'PUT', headers: { 'Content-Type': contentType } };
   }
-  const { PutObjectCommand } = await import('@aws-sdk/client-s3');
-  const { getSignedUrl } = await import('@aws-sdk/s3-request-presigner');
-  const uploadUrl = await getSignedUrl(
-    await s3(),
-    new PutObjectCommand({ Bucket: bucketName(), Key: key, ContentType: contentType }),
-    { expiresIn: 300 },
-  );
-  return { key, uploadUrl, method: 'PUT', headers: { 'Content-Type': contentType } };
+  const exp = Math.floor(Date.now() / 1000) + 300;
+  const sig = signStorageToken('PUT', key, exp, contentType);
+  return {
+    key,
+    uploadUrl: `/api/storage/${key}?exp=${exp}&sig=${encodeURIComponent(sig)}`,
+    method: 'PUT',
+    headers: { 'Content-Type': contentType },
+  };
 }
 
-/** Raw captures & custom frames => short-lived signed GET. Public gallery composites => stable public URL when configured. */
+/**
+ * Issues a read URL for an object.
+ * Uses same-origin signed GET (`/api/storage/...`) when no public CDN base URL is configured
+ * so HTML5 <canvas> never encounters cross-origin tainting or S3 CORS rejections.
+ */
 export async function readUrl(key: string, opts: { publicAsset?: boolean } = {}): Promise<string> {
   assertSafeKey(key);
   if (storageMode() === 'local') return `/api/dev-storage/${key}`;
   if (opts.publicAsset && process.env.S3_PUBLIC_BASE_URL) {
     return `${process.env.S3_PUBLIC_BASE_URL.replace(/\/$/, '')}/${key}`;
   }
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const sig = signStorageToken('GET', key, exp);
+  return `/api/storage/${key}?exp=${exp}&sig=${encodeURIComponent(sig)}`;
+}
+
+export async function putS3Object(key: string, body: Buffer, contentType: string): Promise<void> {
+  assertSafeKey(key);
+  const { PutObjectCommand } = await import('@aws-sdk/client-s3');
+  await (await s3()).send(
+    new PutObjectCommand({
+      Bucket: bucketName(),
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+    }),
+  );
+}
+
+export async function getS3Object(key: string): Promise<{ data: Uint8Array; contentType: string }> {
+  assertSafeKey(key);
   const { GetObjectCommand } = await import('@aws-sdk/client-s3');
-  const { getSignedUrl } = await import('@aws-sdk/s3-request-presigner');
-  return getSignedUrl(await s3(), new GetObjectCommand({ Bucket: bucketName(), Key: key }), {
-    expiresIn: 3600,
-  });
+  const res = await (await s3()).send(
+    new GetObjectCommand({
+      Bucket: bucketName(),
+      Key: key,
+    }),
+  );
+  if (!res.Body) throw new ApiError(404, 'Object not found');
+  const bytes: Uint8Array = await res.Body.transformToByteArray();
+  const fallback = key.endsWith('.png') ? 'image/png' : key.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
+  return { data: bytes, contentType: res.ContentType || fallback };
 }
 
 export async function deleteObjects(keys: string[]): Promise<void> {
