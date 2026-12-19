@@ -18,6 +18,8 @@ import {
   ROWS,
   TEXT_ALIGNS,
   THEME_IDS,
+  getThemeRowCount,
+  isStudioLayoutTheme,
   normalizeFilterPreset,
   type CustomFontFamily,
   type CustomTextConfig,
@@ -68,6 +70,13 @@ export const DEFAULT_FILTER: Record<string, string> = {
   valentines: 'natural',
   y2k_chrome: 'natural',
   custom_upload: 'natural',
+  layout_a: 'natural',
+  layout_b: 'natural',
+  layout_c: 'natural',
+  layout_d: 'natural',
+  layout_f: 'natural',
+  layout_j: 'natural',
+  layout_l_2: 'natural',
 };
 
 const cleanText = (v: unknown) => String(v).replace(/[\r\n\t]+/g, ' ').trim().slice(0, MAX_TEXT_LEN);
@@ -184,7 +193,7 @@ export async function createSession(opts: {
   const bgColor =
     typeof opts.frameBgColor === 'string' && HEX_COLOR_RE.test(opts.frameBgColor)
       ? opts.frameBgColor
-      : (dynTpl?.defaultBgColor ?? '#111111');
+      : (dynTpl?.defaultBgColor ?? (isStudioLayoutTheme(frame) ? '#0D0D0D' : '#111111'));
   const defaultTexts: CustomTextConfig = dynTpl
     ? {
         fontFamily: dynTpl.defaultFontFamily,
@@ -358,10 +367,13 @@ async function countFrames(sessionId: string, side: Side) {
   return r[0].n;
 }
 
-/** Person 1 confirms all 4 left shots => invite unlocks. */
+/** Person 1 confirms all required left shots => invite unlocks. */
 export async function confirmHost(s: SessionRow) {
   if (s.status !== 'DRAFT_P1_SHOOTING') return s.share_slug;
-  if ((await countFrames(s.id, 'LEFT')) < ROWS) throw new ApiError(409, 'Capture all four left-column shots first.', 'INCOMPLETE');
+  const required = getThemeRowCount(s.frame_template_id);
+  if ((await countFrames(s.id, 'LEFT')) < required) {
+    throw new ApiError(409, `Capture all ${required} left-column shot${required === 1 ? '' : 's'} first.`, 'INCOMPLETE');
+  }
   await (await getDb()).query(
     `UPDATE booth_sessions SET status='READY_TO_SHARE', p1_completed_at=NOW() WHERE id=$1 AND status='DRAFT_P1_SHOOTING'`,
     [s.id],
@@ -379,7 +391,10 @@ export async function startPartner(s: SessionRow) {
 export async function completePartner(s: SessionRow) {
   if (s.status === 'COMPLETED') return;
   if (s.status !== 'P2_IN_PROGRESS' && s.status !== 'READY_TO_SHARE') throw new ApiError(409, 'Booth is not in progress.', 'WRONG_STATE');
-  if ((await countFrames(s.id, 'RIGHT')) < ROWS) throw new ApiError(409, 'Capture all four right-column shots first.', 'INCOMPLETE');
+  const required = getThemeRowCount(s.frame_template_id);
+  if ((await countFrames(s.id, 'RIGHT')) < required) {
+    throw new ApiError(409, `Capture all ${required} right-column shot${required === 1 ? '' : 's'} first.`, 'INCOMPLETE');
+  }
   await (await getDb()).query(
     `UPDATE booth_sessions SET status='COMPLETED', p2_completed_at=NOW() WHERE id=$1 AND status IN ('P2_IN_PROGRESS','READY_TO_SHARE')`,
     [s.id],
@@ -460,6 +475,16 @@ export async function updateSettings(s: SessionRow, patch: SettingsPatch) {
     if (!(THEME_IDS as readonly string[]).includes(idStr)) {
       const dyn = await lookupDynamicTemplate(idStr, false);
       if (!dyn) throw new ApiError(400, 'Unknown frame template');
+    }
+    if (s.status !== 'DRAFT_P1_SHOOTING') {
+      const targetRows = getThemeRowCount(idStr);
+      const currentRows = getThemeRowCount(s.frame_template_id);
+      if (targetRows !== currentRows) {
+        const leftCount = await countFrames(s.id, 'LEFT');
+        if (targetRows > leftCount) {
+          throw new ApiError(409, `Cannot switch to a ${targetRows}-pose layout after locking ${leftCount} shot${leftCount === 1 ? '' : 's'}.`, 'ROW_MISMATCH');
+        }
+      }
     }
     add('frame_template_id', idStr);
   }

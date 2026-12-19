@@ -52,11 +52,13 @@ export function loadImage(url: string): Promise<HTMLImageElement> {
 
 const MAX_W = 1040;
 
-function cropToSlot(src: CanvasImageSource, sw: number, sh: number, mirror: boolean): Promise<Blob> {
+function cropToSlot(src: CanvasImageSource, sw: number, sh: number, mirror: boolean, slotAspect = SLOT_ASPECT): Promise<Blob> {
   let cw = sw;
-  if (sw / sh > SLOT_ASPECT) cw = sh * SLOT_ASPECT;
-  const outW = Math.min(MAX_W, Math.round(cw));
-  const outH = Math.round(outW / SLOT_ASPECT);
+  let ch = sh;
+  if (sw / sh > slotAspect) cw = sh * slotAspect;
+  else ch = sw / slotAspect;
+  const outW = Math.min(MAX_W, Math.max(480, Math.round(cw)));
+  const outH = Math.round(outW / slotAspect);
   const c = document.createElement('canvas');
   c.width = outW;
   c.height = outH;
@@ -69,15 +71,15 @@ function cropToSlot(src: CanvasImageSource, sw: number, sh: number, mirror: bool
  * Grab the current video frame, locked to the active FrameManifest slot aspect ratio
  * via centered cover-crop math. `mirror` flips ONLY the camera draw, never text/borders.
  */
-export function captureFromVideo(video: HTMLVideoElement, mirror = true) {
-  return cropToSlot(video, video.videoWidth, video.videoHeight, mirror);
+export function captureFromVideo(video: HTMLVideoElement, mirror = true, slotAspect = SLOT_ASPECT) {
+  return cropToSlot(video, video.videoWidth, video.videoHeight, mirror, slotAspect);
 }
 
 /** Fallback for desktops without a webcam: use a photo from disk. */
-export async function captureFromFile(file: File) {
+export async function captureFromFile(file: File, slotAspect = SLOT_ASPECT) {
   const bmp = await createImageBitmap(file);
   try {
-    return await cropToSlot(bmp, bmp.width, bmp.height, false);
+    return await cropToSlot(bmp, bmp.width, bmp.height, false, slotAspect);
   } finally {
     bmp.close();
   }

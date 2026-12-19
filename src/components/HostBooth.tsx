@@ -5,9 +5,10 @@ import { ApiClientError, api, forgetHost, loadHost, putToStorage, type Presigned
 import { compressCustomFrame } from '@/lib/client/media';
 import { columnUrls, type SessionView } from '@/lib/client/types';
 import { useImages, useSingleImage } from '@/lib/client/useImages';
+import { getLayoutManifest } from '@/lib/frames/geometry';
 import { getTheme } from '@/lib/frames/themes';
 import { buildClientInviteUrl } from '@/lib/inviteUrl';
-import type { DynamicFrameTemplate, FilterId } from '@/lib/ids';
+import { getThemeRowCount, type DynamicFrameTemplate, type FilterId } from '@/lib/ids';
 import { ColumnShooter } from './ColumnShooter';
 import { FrameCustomizerControls, type CustomizerValues } from './FrameCustomizerControls';
 import { MusicPicker, type MusicSelection } from './MusicPicker';
@@ -47,8 +48,14 @@ export function HostBooth({ id }: { id: string }) {
   const [showGuides, setShowGuides] = useState(false);
   const [music, setMusic] = useState<MusicSelection>({ audio: null, startSec: 0, durationSec: 12 });
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [mobileTab, setMobileTab] = useState<'invite' | 'style' | 'song'>('invite');
+  const [canShare, setCanShare] = useState(false);
   const initializedStudio = useRef(false);
   const skipFirstSave = useRef(true);
+
+  useEffect(() => {
+    setCanShare(typeof navigator !== 'undefined' && typeof navigator.share === 'function');
+  }, []);
 
   // Live invite link verification indicator
   const [linkCheck, setLinkCheck] = useState<'idle' | 'checking' | 'ok' | 'error'>('idle');
@@ -167,11 +174,14 @@ export function HostBooth({ id }: { id: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [themeId, filter, values, music.audio?.trackId, music.startSec, music.durationSec, status]);
 
-  const serverLeft = useMemo(() => columnUrls(session?.frames ?? [], 'LEFT'), [session?.frames]);
-  const serverRight = useMemo(() => columnUrls(session?.frames ?? [], 'RIGHT'), [session?.frames]);
-  const mine = [0, 1, 2, 3].map((i) => local[i] ?? serverLeft[i]);
+  const activeRowCount = getThemeRowCount(themeId);
+  const sessionRowCount = getThemeRowCount(session?.frameTemplateId ?? themeId);
+  const serverLeft = useMemo(() => columnUrls(session?.frames ?? [], 'LEFT', Math.max(activeRowCount, sessionRowCount)), [session?.frames, activeRowCount, sessionRowCount]);
+  const serverRight = useMemo(() => columnUrls(session?.frames ?? [], 'RIGHT', Math.max(activeRowCount, sessionRowCount)), [session?.frames, activeRowCount, sessionRowCount]);
+  const mine = Array.from({ length: activeRowCount }, (_, i) => local[i] ?? serverLeft[i] ?? null);
+  const lockedShotCount = (session?.frames ?? []).filter((f) => f.side === 'LEFT').length || mine.filter(Boolean).length;
   const mineImgs = useImages(mine);
-  const partnerImgs = useImages(serverRight);
+  const partnerImgs = useImages(serverRight.slice(0, activeRowCount));
 
   useEffect(() => {
     api<{ templates: DynamicFrameTemplate[] }>('/api/frames')
@@ -214,6 +224,7 @@ export function HostBooth({ id }: { id: string }) {
       v
         ? {
             ...v,
+            frameBgColor: next.defaultBgColor ?? (old.category === 'studio_layout' && next.category !== 'studio_layout' ? '#111111' : v.frameBgColor),
             header: v.header === old.defaults.header ? next.defaults.header : v.header,
             footer: v.footer === old.defaults.footer ? next.defaults.footer : v.footer,
             fontFamily: v.fontFamily === old.defaults.fontFamily ? next.defaults.fontFamily : v.fontFamily,
@@ -336,8 +347,10 @@ export function HostBooth({ id }: { id: string }) {
     return <p className="py-32 text-center font-mono text-xs uppercase tracking-widest text-ink/50">Loading booth…</p>;
 
   const draft = session.status === 'DRAFT_P1_SHOOTING';
+  const manifest = getLayoutManifest(themeId);
   const inviteUrl = session.shareSlug ? buildClientInviteUrl(session.shareSlug) : null;
   const shot = mine.filter(Boolean).length;
+  const rangeLabel = activeRowCount === 1 ? 'L1' : `L1–L${activeRowCount}`;
 
   const copy = async () => {
     if (!inviteUrl) return;
@@ -346,19 +359,32 @@ export function HostBooth({ id }: { id: string }) {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const nativeShare = async () => {
+    if (!inviteUrl || !navigator.share) return;
+    try {
+      await navigator.share({
+        title: 'Fun Shot — Match my poses!',
+        text: 'I finished my side of our photo strip. Open this link to shoot yours!',
+        url: inviteUrl,
+      });
+    } catch {
+      // user cancelled share sheet
+    }
+  };
+
   return (
-    <div className="mx-auto max-w-6xl px-5 py-10 md:px-10">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-5 sm:py-10 md:px-10">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-8">
         <div>
           <p className="eyebrow">
-            person 1 · host · {draft ? 'step 1: shoot left column' : 'step 2: customize & invite'}
+            person 1 · host · {draft ? `step 1: shoot ${rangeLabel}` : 'step 2: customize & invite'}
           </p>
-          <h1 className="mt-2 font-display text-4xl font-semibold md:text-5xl">
-            {draft ? 'Shoot your left column' : 'Customize & invite your friend'}
+          <h1 className="mt-1.5 font-display text-3xl font-semibold sm:mt-2 sm:text-4xl md:text-5xl">
+            {draft ? 'Shoot your side' : 'Customize & invite your friend'}
           </h1>
           {draft && (
             <p className="mt-2 max-w-xl text-sm text-ink/65">
-              Focus on capturing your 4 left-column shots (L1–L4) first. Frame, custom PNG upload, typography, and song customization unlock right after you lock your column.
+              {theme.name} ({manifest.sizeLabel}) — capture your {activeRowCount} {activeRowCount === 1 ? 'shot' : 'shots'} ({rangeLabel}). Customization &amp; invite unlock right after.
             </p>
           )}
         </div>
@@ -369,38 +395,43 @@ export function HostBooth({ id }: { id: string }) {
           <ColumnShooter
             side="LEFT"
             themeId={themeId}
+            frameBgColor={values.frameBgColor}
             customFrameImage={customFrameImg}
             customFrameMode={values.customFrameMode}
             filter={filter}
             mine={mine}
-            other={[null, null, null, null]}
-            pending={[0, 1, 2, 3].map((i) => !!pending[i])}
+            other={Array.from({ length: activeRowCount }, () => null)}
+            pending={Array.from({ length: activeRowCount }, (_, i) => !!pending[i])}
             onShoot={onShoot}
             onFinish={onFinish}
             finishLabel="Lock My Column & Unlock Invite"
-            finishHint="Lock all four left-column shots (L1–L4) to unlock the Customization Studio, private invite link, and email handoff for Person 2."
-            otherTitle="Partner · Right column"
+            finishHint={`Lock all ${activeRowCount} left-column shot${activeRowCount === 1 ? '' : 's'} (${rangeLabel}) to unlock the Customization Studio, private invite link, and email handoff for Person 2.`}
+            otherTitle="Partner · Right side"
           />
-          <div className="mt-8 flex items-center gap-4 rounded-3xl border border-dashed border-ink/25 bg-white p-5 text-sm text-ink/65">
+          <div className="mt-6 hidden items-center gap-4 rounded-3xl border border-dashed border-ink/25 bg-white p-5 text-sm text-ink/65 lg:flex">
             <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ink text-white">
               🔒
             </span>
             <div>
               <p className="font-semibold text-ink">Customization &amp; Invite Link Locked</p>
               <p>
-                Capture and lock all four left shots ({shot}/4) to customize your frame/text/song and unlock `/b/…`. Until then the invite link stays hidden and returns `403 Forbidden`.
+                Capture and lock all {activeRowCount} left shot{activeRowCount === 1 ? '' : 's'} ({shot}/{activeRowCount}) to customize your frame/text/song and unlock `/b/…`. Until then the invite link stays hidden and returns `403 Forbidden`.
               </p>
             </div>
           </div>
         </>
       ) : (
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,340px)_1fr]">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,360px)_1fr] lg:gap-10">
           {/* Sticky live 4-layer strip preview */}
           <div className="lg:sticky lg:top-24 lg:self-start">
-            <div className="rounded-3xl border border-hairline bg-white p-5 shadow-card">
-              <div className="mx-auto max-w-[300px] overflow-hidden rounded-[4px] shadow-soft">
+            <div className="rounded-3xl border border-hairline bg-white p-4 shadow-card sm:p-5">
+              <div
+                className={`mx-auto overflow-hidden rounded-[4px] shadow-soft ${
+                  manifest.orientation === 'landscape' ? 'max-w-[330px] sm:max-w-[360px]' : 'max-w-[205px] sm:max-w-[280px] lg:max-w-[300px]'
+                }`}
+              >
                 <StripCanvas
-                  scale={0.28}
+                  scale={manifest.orientation === 'landscape' ? 0.24 : 0.28}
                   state={{
                     themeId,
                     filter,
@@ -424,8 +455,8 @@ export function HostBooth({ id }: { id: string }) {
                 />
               </div>
             </div>
-            <p className="mt-3 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-ink/50">
-              1200 × 3200 · {theme.name} ·{' '}
+            <p className="mt-2.5 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-ink/50">
+              {manifest.canvasW} × {manifest.canvasH} · {theme.name} ·{' '}
               {saveState === 'saving'
                 ? 'Saving…'
                 : saveState === 'saved'
@@ -437,8 +468,36 @@ export function HostBooth({ id }: { id: string }) {
           </div>
 
           <div className="space-y-6">
+            {/* Mobile segmented tab switcher (keeps all sections cleanly accessible with zero long scroll wall) */}
+            <div
+              role="tablist"
+              aria-label="Studio sections"
+              className="grid grid-cols-3 gap-1 rounded-full border border-hairline bg-white p-1 shadow-sm lg:hidden"
+            >
+              {(
+                [
+                  ['invite', '1. Invite'],
+                  ['style', '2. Style'],
+                  ['song', '3. Song'],
+                ] as const
+              ).map(([idKey, label]) => (
+                <button
+                  key={idKey}
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileTab === idKey}
+                  onClick={() => setMobileTab(idKey)}
+                  className={`min-h-[42px] rounded-full text-xs font-semibold transition ${
+                    mobileTab === idKey ? 'bg-ink text-white shadow-sm' : 'text-ink/65 hover:text-ink'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
             {/* 1. Shareable Invite Link & Live Verification */}
-            <div className="panel">
+            <div className={`panel ${mobileTab === 'invite' ? 'block' : 'hidden lg:block'}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="eyebrow">
                   {session.status === 'READY_TO_SHARE' && 'invite unlocked'}
@@ -448,25 +507,25 @@ export function HostBooth({ id }: { id: string }) {
                 {linkCheck === 'ok' && (
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-800">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
-                    Link verified &amp; active
+                    Active
                   </span>
                 )}
                 {linkCheck === 'checking' && (
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-ink/45">Verifying link…</span>
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-ink/45">Verifying…</span>
                 )}
                 {linkCheck === 'error' && (
                   <span className="rounded-full bg-pop/10 px-3 py-1 font-mono text-[10px] font-semibold uppercase text-pop">
-                    Link verification failed
+                    Check failed
                   </span>
                 )}
               </div>
-              <h2 className="mt-2 font-display text-3xl font-semibold">
+              <h2 className="mt-2 font-display text-2xl font-semibold sm:text-3xl">
                 {session.status === 'READY_TO_SHARE' && 'Share this link with Person 2'}
                 {session.status === 'P2_IN_PROGRESS' && 'Your friend is matching your poses…'}
-                {session.status === 'COMPLETED' && 'Both columns are complete!'}
+                {session.status === 'COMPLETED' && 'Both sides are complete!'}
               </h2>
               {inviteUrl && (
-                <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
                   <input
                     readOnly
                     value={inviteUrl}
@@ -474,32 +533,39 @@ export function HostBooth({ id }: { id: string }) {
                     className="field font-mono text-xs"
                     aria-label="Invite link"
                   />
-                  <button type="button" className="pill-btn shrink-0 px-6 py-3" onClick={copy}>
-                    {copied ? 'Copied ✓' : 'Copy link'}
-                  </button>
-                  <Link href={`/b/${session.shareSlug}`} target="_blank" className="ghost-btn shrink-0 px-5 py-3">
-                    Open ↗
-                  </Link>
+                  <div className="flex gap-2">
+                    <button type="button" className="pill-btn flex-1 shrink-0 px-5 py-3 sm:flex-none" onClick={copy}>
+                      {copied ? 'Copied ✓' : 'Copy link'}
+                    </button>
+                    {canShare && (
+                      <button type="button" className="pop-btn shrink-0 px-5 py-3" onClick={nativeShare}>
+                        Share
+                      </button>
+                    )}
+                    <Link href={`/b/${session.shareSlug}`} target="_blank" className="ghost-btn shrink-0 px-4 py-3">
+                      Open ↗
+                    </Link>
+                  </div>
                 </div>
               )}
               {session.status === 'COMPLETED' && inviteUrl && (
-                <Link href={`/b/${session.shareSlug}`} className="pop-btn mt-5">
+                <Link href={`/b/${session.shareSlug}`} className="pop-btn mt-5 w-full sm:w-auto">
                   Open Export Studio →
                 </Link>
               )}
               {session.status !== 'COMPLETED' && (
                 <p className="mt-4 text-xs text-ink/55">
-                  Customize your frame, text, and song below — Person 2 sees your exact locked style in read-only mode.
+                  Customize your frame, text, and song — Person 2 sees your exact locked style in read-only mode.
                 </p>
               )}
             </div>
 
             {/* 2. Person 1 Post-Lock Customization Studio (strictly host-owned) */}
-            <section className="panel space-y-5">
+            <section className={`panel space-y-5 ${mobileTab === 'style' ? 'block' : 'hidden lg:block'}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="eyebrow">person 1 customization studio</p>
-                  <h3 className="mt-1 font-display text-2xl font-semibold">Frame, typography &amp; song</h3>
+                  <h3 className="mt-1 font-display text-2xl font-semibold">Frame &amp; typography</h3>
                 </div>
                 <span className="rounded-full border border-hairline bg-cream px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-ink/60">
                   Host only
@@ -508,7 +574,12 @@ export function HostBooth({ id }: { id: string }) {
 
               <div className="space-y-3">
                 <p className="text-xs font-medium text-ink/65">Theme &amp; filter</p>
-                <ThemeChips value={themeId} onChange={pickTheme} dynamicTemplates={dynamicTemplates} />
+                <ThemeChips
+                  value={themeId}
+                  onChange={pickTheme}
+                  dynamicTemplates={dynamicTemplates}
+                  maxAllowedRows={lockedShotCount}
+                />
                 <FilterChips value={filter} onChange={setFilter} />
               </div>
 
@@ -525,15 +596,24 @@ export function HostBooth({ id }: { id: string }) {
                 />
               </div>
 
-              <div className="border-t border-hairline pt-4">
+              <div className="hidden border-t border-hairline pt-4 lg:block">
                 <p className="mb-2 text-xs font-medium text-ink/65">Song &amp; trim snippet (for MP4 export)</p>
                 <MusicPicker initial={session.music} onChange={setMusic} />
               </div>
             </section>
 
+            {/* Mobile-only dedicated Song tab */}
+            <section className={`panel space-y-4 lg:hidden ${mobileTab === 'song' ? 'block' : 'hidden'}`}>
+              <div>
+                <p className="eyebrow">soundtrack for mp4 export</p>
+                <h3 className="mt-1 font-display text-2xl font-semibold">Song &amp; trim snippet</h3>
+              </div>
+              <MusicPicker initial={session.music} onChange={setMusic} />
+            </section>
+
             {/* 3. Automated Person 2 Invite Email */}
             {session.status !== 'COMPLETED' && (
-              <form onSubmit={sendInvite} className="panel space-y-4">
+              <form onSubmit={sendInvite} className={`panel space-y-4 ${mobileTab === 'invite' ? 'block' : 'hidden lg:block'}`}>
                 <div>
                   <p className="eyebrow">instant funshot email invite</p>
                   <h3 className="mt-1 font-display text-2xl font-semibold">Send Invite Email</h3>

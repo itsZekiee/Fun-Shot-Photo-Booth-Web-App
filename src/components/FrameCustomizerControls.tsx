@@ -1,5 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
+import { getTheme } from '@/lib/frames/themes';
 import {
   CUSTOM_FONTS,
   MAX_CUSTOM_FRAME_BYTES,
@@ -7,6 +8,7 @@ import {
   MAX_TEXT_LEN,
   MIN_FONT_SIZE,
   TEXT_ALIGNS,
+  isStudioLayoutTheme,
   type CustomFontFamily,
   type CustomFrameMode,
   type TextAlign,
@@ -36,8 +38,8 @@ interface Props {
   onToggleGuides?: (show: boolean) => void;
 }
 
-const BG_SWATCHES = ['#111111', '#FAF8F5', '#FFFFFF', '#E8DFD8', '#231F20', '#5A1025', '#17233B'];
-const TEXT_SWATCHES = ['#1A1A1A', '#FAF8F5', '#FFFFFF', '#8A0B2D', '#3B2A1A', '#FF3B6B'];
+const BG_SWATCHES = ['#0D0D0D', '#FFFFFF', '#FAF8F5', '#E8DFD8', '#231F20', '#5A1025', '#17233B'];
+const TEXT_SWATCHES = ['#FFFFFF', '#1A1A1A', '#FAF8F5', '#8A0B2D', '#3B2A1A', '#FF3B6B'];
 const FONT_CSS_VAR: Record<CustomFontFamily, string> = {
   'Playfair Display': 'var(--font-playfair), Georgia, serif',
   Montserrat: 'var(--font-montserrat), sans-serif',
@@ -60,6 +62,8 @@ export function FrameCustomizerControls({
 }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const theme = getTheme(themeId);
+  const isStudio = isStudioLayoutTheme(themeId);
 
   const handleFile = async (file?: File | null) => {
     if (!file) return;
@@ -85,8 +89,40 @@ export function FrameCustomizerControls({
 
   return (
     <div className="space-y-5">
+      {/* Studio Print Layout background color picker (black, white, cream, etc.) */}
+      {isStudio && (
+        <div className="rounded-2xl border border-hairline bg-cream/70 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs font-semibold uppercase tracking-[0.12em]">Frame color</span>
+            <div className="flex flex-wrap items-center gap-2">
+              {BG_SWATCHES.map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  aria-label={`Frame color ${hex}`}
+                  onClick={() => onChange({ frameBgColor: hex })}
+                  className={`h-8 w-8 rounded-full border transition ${
+                    values.frameBgColor.toLowerCase() === hex.toLowerCase()
+                      ? 'scale-110 border-ink ring-2 ring-ink/25'
+                      : 'border-ink/20'
+                  }`}
+                  style={{ background: hex }}
+                />
+              ))}
+              <input
+                type="color"
+                aria-label="Custom frame color"
+                value={values.frameBgColor}
+                onChange={(e) => onChange({ frameBgColor: e.target.value })}
+                className="h-8 w-8 cursor-pointer rounded-full border border-ink/20 bg-transparent p-0"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Custom PNG/WebP overlay upload, Frame Mode toggle & background fill */}
-      {onCustomFrameFile && (
+      {onCustomFrameFile && !isStudio && (
         <div className="rounded-2xl border border-hairline bg-cream/70 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -145,14 +181,14 @@ export function FrameCustomizerControls({
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs text-ink/65">Background / border fill</span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
                   {BG_SWATCHES.map((hex) => (
                     <button
                       key={hex}
                       type="button"
                       aria-label={`Background ${hex}`}
                       onClick={() => onChange({ frameBgColor: hex })}
-                      className={`h-6 w-6 rounded-full border transition ${
+                      className={`h-8 w-8 rounded-full border transition ${
                         values.frameBgColor.toLowerCase() === hex.toLowerCase()
                           ? 'scale-110 border-ink ring-2 ring-ink/25'
                           : 'border-ink/20'
@@ -165,7 +201,7 @@ export function FrameCustomizerControls({
                     aria-label="Custom background color"
                     value={values.frameBgColor}
                     onChange={(e) => onChange({ frameBgColor: e.target.value })}
-                    className="h-6 w-6 cursor-pointer rounded-full border border-ink/20 bg-transparent p-0"
+                    className="h-8 w-8 cursor-pointer rounded-full border border-ink/20 bg-transparent p-0"
                   />
                 </div>
               </div>
@@ -188,23 +224,23 @@ export function FrameCustomizerControls({
       {/* Text inputs */}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-xs text-ink/65">
-          Header text
+          {theme.labels.header}
           <input
             className="field mt-1"
             value={values.header}
             maxLength={MAX_TEXT_LEN}
             onChange={(e) => onChange({ header: e.target.value })}
-            placeholder="FUN SHOT"
+            placeholder={theme.defaults.header || 'Optional header'}
           />
         </label>
         <label className="block text-xs text-ink/65">
-          Footer / caption
+          {theme.labels.footer}
           <input
             className="field mt-1"
             value={values.footer}
             maxLength={MAX_TEXT_LEN}
             onChange={(e) => onChange({ footer: e.target.value })}
-            placeholder="2026"
+            placeholder={theme.defaults.footer || 'Optional footer'}
           />
         </label>
       </div>
@@ -239,7 +275,7 @@ export function FrameCustomizerControls({
             <button
               type="button"
               aria-label="Decrease font size"
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-hairline bg-white text-sm hover:border-ink"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-hairline bg-white text-base hover:border-ink sm:h-8 sm:w-8 sm:text-sm"
               onClick={() => onChange({ fontSize: Math.max(MIN_FONT_SIZE, values.fontSize - 2) })}
             >
               −
@@ -256,7 +292,7 @@ export function FrameCustomizerControls({
             <button
               type="button"
               aria-label="Increase font size"
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-hairline bg-white text-sm hover:border-ink"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-hairline bg-white text-base hover:border-ink sm:h-8 sm:w-8 sm:text-sm"
               onClick={() => onChange({ fontSize: Math.min(MAX_FONT_SIZE, values.fontSize + 2) })}
             >
               +
@@ -284,7 +320,7 @@ export function FrameCustomizerControls({
 
       {/* Text Color + Date Stamp */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-ink/65">Text color</span>
           {TEXT_SWATCHES.map((hex) => (
             <button
@@ -292,7 +328,7 @@ export function FrameCustomizerControls({
               type="button"
               aria-label={`Text color ${hex}`}
               onClick={() => onChange({ textColor: hex })}
-              className={`h-6 w-6 rounded-full border transition ${
+              className={`h-8 w-8 rounded-full border transition ${
                 values.textColor.toLowerCase() === hex.toLowerCase()
                   ? 'scale-110 border-ink ring-2 ring-ink/25'
                   : 'border-ink/20'
@@ -305,7 +341,7 @@ export function FrameCustomizerControls({
             aria-label="Custom text color"
             value={values.textColor}
             onChange={(e) => onChange({ textColor: e.target.value })}
-            className="h-6 w-6 cursor-pointer rounded-full border border-ink/20 bg-transparent p-0"
+            className="h-8 w-8 cursor-pointer rounded-full border border-ink/20 bg-transparent p-0"
           />
         </div>
         <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium">

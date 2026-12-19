@@ -1,5 +1,5 @@
 import type { CustomFontFamily, CustomFrameMode, FilterId, TextAlign, ThemeId } from '../ids';
-import { H, SLOT_H, SLOT_W, W, allSlots, drawImageCover, mulberry32, slotRect, type Side } from './geometry';
+import { drawImageCover, getLayoutManifest, getThemeSlotRect, mulberry32, type Side } from './geometry';
 import { applyFilter } from './filters';
 import { resolveCanvasFontFamily } from './text';
 import { getTheme } from './themes';
@@ -70,16 +70,19 @@ export async function loadThemeFonts(themeId: string, customFont?: CustomFontFam
 const layerCache = new Map<string, HTMLCanvasElement>();
 
 function staticLayer(kind: 'bg' | 'overlay', themeId: string, scale: number, bgColor?: string) {
-  const key = `${kind}|${themeId}|${scale}|${themeId === 'custom_upload' ? (bgColor ?? '#111111') : ''}`;
+  const theme = getTheme(themeId);
+  const m = getLayoutManifest(theme.id);
+  const usesBg = theme.id === 'custom_upload' || theme.category === 'studio_layout';
+  const effectiveBg = bgColor ?? theme.defaultBgColor ?? '#111111';
+  const key = `${kind}|${theme.id}|${scale}|${usesBg ? effectiveBg : ''}`;
   let c = layerCache.get(key);
   if (c) return c;
-  c = makeCanvas(W * scale, H * scale);
+  c = makeCanvas(m.canvasW * scale, m.canvasH * scale);
   const ctx = c.getContext('2d')!;
-  ctx.scale(c.width / W, c.height / H);
-  const theme = getTheme(themeId);
+  ctx.scale(c.width / m.canvasW, c.height / m.canvasH);
   const rnd = mulberry32(hash(`${theme.id}:${kind}`));
-  if (kind === 'bg') theme.drawBackground(ctx, rnd, bgColor);
-  else theme.drawOverlay(ctx, rnd);
+  if (kind === 'bg') theme.drawBackground(ctx, rnd, effectiveBg);
+  else theme.drawOverlay(ctx, rnd, effectiveBg);
   if (layerCache.size > 48) layerCache.delete(layerCache.keys().next().value!);
   layerCache.set(key, c);
   return c;
@@ -96,15 +99,15 @@ const customOverlayCache = new WeakMap<object, Map<number, { canvas: HTMLCanvasE
  * are ALWAYS visible inside L1–L4 and R1–R4.
  */
 function processedCustomOverlay(src: PhotoSource, scale: number): { canvas: HTMLCanvasElement; autoCut: boolean } {
+  const m0 = getLayoutManifest('classic');
+  const cw = Math.round(m0.canvasW * scale);
+  const ch = Math.round(m0.canvasH * scale);
+  const kx = cw / m0.canvasW;
+  const ky = ch / m0.canvasH;
   let m = customOverlayCache.get(src);
   if (!m) customOverlayCache.set(src, (m = new Map()));
   const hit = m.get(scale);
   if (hit) return hit;
-
-  const cw = Math.round(W * scale);
-  const ch = Math.round(H * scale);
-  const kx = cw / W;
-  const ky = ch / H;
 
   const c = makeCanvas(cw, ch);
   const ctx = c.getContext('2d', { willReadFrequently: true })!;
@@ -115,7 +118,7 @@ function processedCustomOverlay(src: PhotoSource, scale: number): { canvas: HTML
   let opaqueSamples = 0;
   let totalSamples = 0;
   try {
-    for (const { rect } of allSlots()) {
+    for (const { rect } of m0.slots) {
       const x0 = Math.round((rect.x + rect.w * 0.12) * kx);
       const y0 = Math.round((rect.y + rect.h * 0.12) * ky);
       const rw = Math.max(1, Math.round(rect.w * 0.76 * kx));
@@ -137,7 +140,7 @@ function processedCustomOverlay(src: PhotoSource, scale: number): { canvas: HTML
   if (autoCut) {
     ctx.save();
     ctx.globalCompositeOperation = 'destination-out';
-    for (const { rect } of allSlots()) {
+    for (const { rect } of m0.slots) {
       ctx.fillRect(rect.x * kx, rect.y * ky, rect.w * kx, rect.h * ky);
     }
     ctx.restore();
@@ -146,7 +149,7 @@ function processedCustomOverlay(src: PhotoSource, scale: number): { canvas: HTML
     ctx.save();
     ctx.strokeStyle = 'rgba(255,255,255,0.9)';
     ctx.lineWidth = Math.max(2, 6 * kx);
-    for (const { rect } of allSlots()) {
+    for (const { rect } of m0.slots) {
       ctx.strokeRect(rect.x * kx, rect.y * ky, rect.w * kx, rect.h * ky);
     }
     ctx.restore();
@@ -160,13 +163,13 @@ function processedCustomOverlay(src: PhotoSource, scale: number): { canvas: HTML
 /* ----------------------------- filtered, cover-fitted photo slots */
 const slotCache = new WeakMap<object, Map<string, HTMLCanvasElement>>();
 
-function filteredSlot(src: PhotoSource, filter: FilterId, scale: number, seed: number) {
-  const key = `${filter}|${scale}|${seed}`;
+function filteredSlot(src: PhotoSource, slotW: number, slotH: number, filter: FilterId, scale: number, seed: number) {
+  const key = `${slotW}x${slotH}|${filter}|${scale}|${seed}`;
   let m = slotCache.get(src);
   if (!m) slotCache.set(src, (m = new Map()));
   const hit = m.get(key);
   if (hit) return hit;
-  const c = makeCanvas(SLOT_W * scale, SLOT_H * scale);
+  const c = makeCanvas(slotW * scale, slotH * scale);
   const ctx = c.getContext('2d', { willReadFrequently: true })!;
   const { w, h } = dims(src);
   drawImageCover(ctx, src, w, h, 0, 0, c.width, c.height, false);
@@ -176,34 +179,36 @@ function filteredSlot(src: PhotoSource, filter: FilterId, scale: number, seed: n
 }
 
 /**
- * 4-layer deterministic render (1200 × 3200 base):
+ * 4-layer deterministic render (native canvas dimensions per layout manifest):
  *  1. Base Background / Border Canvas (theme bg OR custom bg / border-mode artwork)
- *  2. 8 Photo Slots (L1–L4 & R1–R4), each strictly clipped via ctx.clip() to its slot rect
- *  3. Frame Overlay (built-in decorations around cutouts, OR custom PNG with automatic slot cutout)
+ *  2. Photo Slots (L1–Lr & R1–Rr), each strictly clipped via ctx.clip() to its slot rect
+ *  3. Frame Overlay (built-in decorations / cut-lines around cutouts, OR custom PNG with automatic slot cutout)
  *  4. Auto-fitted custom text & date stamp
  */
 export function renderStrip(canvas: HTMLCanvasElement, s: StripState, scale = 1) {
   const theme = getTheme(s.themeId);
+  const m = getLayoutManifest(theme.id);
   const mode: CustomFrameMode = s.customFrameMode ?? 'cutout';
-  const cw = Math.round(W * scale);
-  const ch = Math.round(H * scale);
+  const effectiveBg = s.frameBgColor || theme.defaultBgColor || '#111111';
+  const cw = Math.round(m.canvasW * scale);
+  const ch = Math.round(m.canvasH * scale);
   if (canvas.width !== cw) canvas.width = cw;
   if (canvas.height !== ch) canvas.height = ch;
   const ctx = canvas.getContext('2d')!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cw, ch);
-  const kx = cw / W;
-  const ky = ch / H;
+  const kx = cw / m.canvasW;
+  const ky = ch / m.canvasH;
 
   // 1 — Base Background / Border Canvas
-  ctx.drawImage(staticLayer('bg', theme.id, scale, s.frameBgColor), 0, 0, cw, ch);
+  ctx.drawImage(staticLayer('bg', theme.id, scale, effectiveBg), 0, 0, cw, ch);
   if (theme.id === 'custom_upload' && mode === 'border' && s.customFrameImage) {
     const { w, h } = dims(s.customFrameImage);
     drawImageCover(ctx, s.customFrameImage, w, h, 0, 0, cw, ch, false);
   }
 
-  // 2 — 8 Photo Slots (strictly clipped to each slot rect so photos are always visible & crisp)
-  allSlots().forEach(({ side, row, rect }, i) => {
+  // 2 — Photo Slots (strictly clipped to each slot rect so photos are always visible & crisp)
+  m.slots.forEach(({ side, row, rect }, i) => {
     const sx = rect.x * kx;
     const sy = rect.y * ky;
     const sw = rect.w * kx;
@@ -216,10 +221,10 @@ export function renderStrip(canvas: HTMLCanvasElement, s: StripState, scale = 1)
     ctx.clip();
 
     if (src) {
-      ctx.drawImage(filteredSlot(src, s.filter, scale, i + 1), sx, sy, sw, sh);
+      ctx.drawImage(filteredSlot(src, rect.w, rect.h, s.filter, scale, i + 1), sx, sy, sw, sh);
     } else {
       ctx.scale(kx, ky);
-      theme.drawUnshot(ctx, rect, mulberry32(i + 1), s.frameBgColor);
+      theme.drawUnshot(ctx, rect, mulberry32(i + 1), effectiveBg);
       if (s.showSlotLabels) {
         ctx.fillStyle = theme.unshotLabel;
         ctx.font = '700 44px monospace';
@@ -231,7 +236,7 @@ export function renderStrip(canvas: HTMLCanvasElement, s: StripState, scale = 1)
     ctx.restore();
   });
 
-  // 3 — Frame Overlay (never obscures the interior of L1–L4 / R1–R4)
+  // 3 — Frame Overlay (never obscures the interior of photo slots)
   if (theme.id === 'custom_upload') {
     if (s.customFrameImage && mode === 'cutout') {
       const { canvas: overlayCanvas } = processedCustomOverlay(s.customFrameImage, scale);
@@ -241,23 +246,23 @@ export function renderStrip(canvas: HTMLCanvasElement, s: StripState, scale = 1)
       ctx.save();
       ctx.strokeStyle = 'rgba(255,255,255,0.9)';
       ctx.lineWidth = Math.max(2, 7 * kx);
-      for (const { rect } of allSlots()) {
+      for (const { rect } of m.slots) {
         ctx.strokeRect(rect.x * kx, rect.y * ky, rect.w * kx, rect.h * ky);
       }
       ctx.restore();
     }
   } else {
-    ctx.drawImage(staticLayer('overlay', theme.id, scale), 0, 0, cw, ch);
+    ctx.drawImage(staticLayer('overlay', theme.id, scale, effectiveBg), 0, 0, cw, ch);
   }
 
-  // Optional 8-slot alignment guides
+  // Optional alignment guides
   if (s.showAlignmentGuides) {
     ctx.save();
     ctx.scale(kx, ky);
     ctx.strokeStyle = 'rgba(255,59,107,0.85)';
     ctx.lineWidth = 4;
     ctx.setLineDash([16, 12]);
-    for (const { side, row, rect } of allSlots()) {
+    for (const { side, row, rect } of m.slots) {
       ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
       ctx.fillStyle = 'rgba(255,59,107,0.9)';
       ctx.fillRect(rect.x + 10, rect.y + 10, 74, 42);
@@ -289,7 +294,7 @@ export function renderStrip(canvas: HTMLCanvasElement, s: StripState, scale = 1)
 }
 
 /**
- * Renders the Layer 2 (z-20, pointer-events-none) active-slot cutout slice from the 1200×3200 overlay.
+ * Renders the Layer 2 (z-20, pointer-events-none) active-slot cutout slice from the layout overlay.
  * Guaranteed transparent inside the slot interior so live camera feeds are NEVER covered by custom artwork.
  */
 export function renderSlotOverlaySlice(
@@ -299,8 +304,9 @@ export function renderSlotOverlaySlice(
   row: number,
   customFrameImage?: PhotoSource | null,
   customFrameMode: CustomFrameMode = 'cutout',
+  frameBgColor?: string,
 ) {
-  const rect = slotRect(side, row);
+  const rect = getThemeSlotRect(themeId, side, row);
   const scale = 0.5;
   const dw = Math.round(rect.w * scale);
   const dh = Math.round(rect.h * scale);
@@ -309,7 +315,8 @@ export function renderSlotOverlaySlice(
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, dw, dh);
 
-  if (getTheme(themeId).id === 'custom_upload') {
+  const theme = getTheme(themeId);
+  if (theme.id === 'custom_upload') {
     if (!customFrameImage || customFrameMode === 'border') {
       // Only draw a delicate outer border keyline; keep interior 100% clear for the webcam
       ctx.strokeStyle = 'rgba(255,255,255,0.65)';
@@ -322,7 +329,7 @@ export function renderSlotOverlaySlice(
     return;
   }
 
-  const overlay = staticLayer('overlay', themeId, scale);
+  const overlay = staticLayer('overlay', themeId, scale, frameBgColor);
   ctx.drawImage(overlay, rect.x * scale, rect.y * scale, rect.w * scale, rect.h * scale, 0, 0, dw, dh);
 }
 

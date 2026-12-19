@@ -1,7 +1,17 @@
 // Frame / filter / typography ids shared by client and server (no browser or node-only imports here).
 export const BUILTIN_THEME_IDS = ['torn_paper_bw', 'retro_35mm', 'pop_art', 'valentines', 'y2k_chrome'] as const;
-export const THEME_IDS = [...BUILTIN_THEME_IDS, 'custom_upload'] as const;
+export const STUDIO_LAYOUT_THEME_IDS = [
+  'layout_a',
+  'layout_b',
+  'layout_c',
+  'layout_d',
+  'layout_f',
+  'layout_j',
+  'layout_l_2',
+] as const;
+export const THEME_IDS = [...BUILTIN_THEME_IDS, 'custom_upload', ...STUDIO_LAYOUT_THEME_IDS] as const;
 export type BuiltinThemeId = (typeof BUILTIN_THEME_IDS)[number];
+export type StudioLayoutThemeId = (typeof STUDIO_LAYOUT_THEME_IDS)[number];
 export type ThemeId = (typeof THEME_IDS)[number];
 
 export const FILTER_IDS = ['natural', 'bw_classic', 'bw_contrast', 'vibrant_pop', 'rosy_glow', 'cool_flash'] as const;
@@ -103,6 +113,22 @@ export const FEEDBACK_TAGS = [
 export const CANVAS_W = 1200;
 export const CANVAS_H = 3200;
 export const ROWS = 4;
+/** Shots required per person for each studio layout theme (classic 2×4 themes default to 4). */
+export const THEME_ROW_COUNTS: Record<string, number> = {
+  layout_a: 3,
+  layout_b: 3,
+  layout_c: 4,
+  layout_d: 4,
+  layout_f: 2,
+  layout_j: 1,
+  layout_l_2: 1,
+};
+export function getThemeRowCount(themeId: string): number {
+  return THEME_ROW_COUNTS[themeId] ?? ROWS;
+}
+export function isStudioLayoutTheme(themeId: string): themeId is StudioLayoutThemeId {
+  return (STUDIO_LAYOUT_THEME_IDS as readonly string[]).includes(themeId);
+}
 export const MAX_TEXT_LEN = 60;
 export const MIN_FONT_SIZE = 24;
 export const MAX_FONT_SIZE = 72;

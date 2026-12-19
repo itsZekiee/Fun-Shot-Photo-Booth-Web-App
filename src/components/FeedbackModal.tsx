@@ -82,7 +82,7 @@ export function FeedbackModal({ open, slug, hasHostEmail, onClose, onSubmitted, 
         role="dialog"
         aria-modal="true"
         aria-labelledby="fb-title"
-        className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-hairline bg-cream p-6 shadow-soft sm:rounded-[28px] sm:p-8"
+        className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-hairline bg-cream p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-soft sm:rounded-[28px] sm:p-8"
       >
         {done ? (
           <div className="py-6 text-center">
@@ -230,16 +230,16 @@ export function FeedbackModal({ open, slug, hasHostEmail, onClose, onSubmitted, 
               </p>
             )}
 
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <button type="button" className="pill-btn" disabled={!rating || busy} onClick={submit}>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+              <button type="button" className="pill-btn min-h-[48px] w-full sm:w-auto" disabled={!rating || busy} onClick={submit}>
                 {busy ? 'Sending…' : consent ? 'Send & publish' : 'Send feedback'}
               </button>
-              <button type="button" className="ghost-btn" onClick={onClose}>
+              <button type="button" className="ghost-btn min-h-[44px] w-full sm:w-auto" onClick={onClose}>
                 Maybe later
               </button>
               <button
                 type="button"
-                className="ml-auto text-xs font-medium text-ink/55 underline hover:text-pop"
+                className="text-center text-xs font-medium text-ink/55 underline hover:text-pop sm:ml-auto sm:text-left"
                 onClick={async () => {
                   if (confirm('Delete this strip permanently? This removes the captures, feedback and any gallery entry.'))
                     await onDelete();

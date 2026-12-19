@@ -1,5 +1,5 @@
-import type { CustomFontFamily, FilterId, TextAlign, ThemeId } from '../ids';
-import { FOOTER_TOP, H, W, allSlots, slotRect, type Rect } from './geometry';
+import type { CustomFontFamily, FilterId, StudioLayoutThemeId, TextAlign, ThemeId } from '../ids';
+import { FOOTER_TOP, H, W, allSlots, getLayoutManifest, slotRect, type Rect } from './geometry';
 import { deckledPath, pixelHeart, roundRectPath, sparkle, speckles, star, type Ctx, type Rnd } from './draw';
 import { drawFitted } from './text';
 
@@ -41,15 +41,28 @@ export interface ThemeDef {
   /** Unshot-slot block (part of the photo-slot layer) */
   drawUnshot(ctx: Ctx, r: Rect, rnd: Rnd, bgColor?: string): void;
   /** Layer 3: transparent overlay (decor that sits above photos) */
-  drawOverlay(ctx: Ctx, rnd: Rnd): void;
+  drawOverlay(ctx: Ctx, rnd: Rnd, bgColor?: string): void;
   /** Layer 4 */
   drawText(ctx: Ctx, t: TextParams): void;
+  /** Optional category badge for UI pickers */
+  category?: 'classic' | 'studio_layout';
+  /** Optional default frame background color */
+  defaultBgColor?: string;
 }
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const p2 = (n: number) => String(n).padStart(2, '0');
 const longDate = (d: Date) => `${MONTHS[d.getMonth()]} ${p2(d.getDate())} ${d.getFullYear()}`;
 const ledDate = (d: Date) => `'${p2(d.getFullYear() % 100)} ${p2(d.getMonth() + 1)} ${p2(d.getDate())}`;
+const slashDate = (d: Date) => `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${p2(d.getFullYear() % 100)}`;
+
+function isLightHex(hex?: string): boolean {
+  if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex)) return false;
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 > 155;
+}
 
 const allRects = () => allSlots().map((s) => s.rect);
 
@@ -593,6 +606,437 @@ const customUpload: ThemeDef = {
   },
 };
 
+/* ───────────────────────── STUDIO PRINT LAYOUTS (A, B, C, D, F, J, L×2) ───────────────────────── */
+
+function makeStudioLayoutTheme(cfg: {
+  id: StudioLayoutThemeId;
+  name: string;
+  tagline: string;
+  headerDefault: string;
+  footerDefault: string;
+  headerLabel?: string;
+  footerLabel?: string;
+  textMode: 'strip_footer' | 'strip_top_date_footer_title' | 'strip_top_title_date_footer' | 'landscape_grid_footer' | 'landscape_header_footer' | 'landscape_l_footer';
+}): ThemeDef {
+  const m = getLayoutManifest(cfg.id);
+  const DEFAULT_BG = '#0D0D0D';
+  const DEFAULT_TEXT = '#FFFFFF';
+
+  const bandAlignX = (align: TextAlign | undefined, leftEdge: number, width: number) => {
+    const a: TextAlign = align ?? 'center';
+    if (a === 'left') return { x: leftEdge + 24, align: 'left' as const };
+    if (a === 'right') return { x: leftEdge + width - 24, align: 'right' as const };
+    return { x: leftEdge + width / 2, align: 'center' as const };
+  };
+
+  return {
+    id: cfg.id,
+    name: cfg.name,
+    tagline: cfg.tagline,
+    defaultFilter: 'natural',
+    swatch: ['#0D0D0D', '#FFFFFF'],
+    labels: { header: cfg.headerLabel ?? 'Header', footer: cfg.footerLabel ?? 'Title / footer' },
+    defaults: {
+      header: cfg.headerDefault,
+      footer: cfg.footerDefault,
+      fontFamily: 'Pacifico',
+      fontSize: 36,
+      textColor: DEFAULT_TEXT,
+      align: 'center',
+    },
+    fonts: ['400 48px "Pacifico"', '400 48px "Courier Prime"', '400 48px "Playfair Display"'],
+    dateFormat: slashDate,
+    unshotLabel: '#888888',
+    category: 'studio_layout',
+    defaultBgColor: DEFAULT_BG,
+    drawBackground(ctx, _rnd, bgColor = DEFAULT_BG) {
+      ctx.fillStyle = bgColor || DEFAULT_BG;
+      ctx.fillRect(0, 0, m.canvasW, m.canvasH);
+    },
+    drawUnshot(ctx, r, _rnd, bgColor = DEFAULT_BG) {
+      const light = isLightHex(bgColor);
+      ctx.fillStyle = light ? '#EBE7E0' : '#1E1E1E';
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.strokeStyle = light ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(r.x + 1.5, r.y + 1.5, r.w - 3, r.h - 3);
+    },
+    drawOverlay(ctx, _rnd, bgColor = DEFAULT_BG) {
+      const light = isLightHex(bgColor);
+      // Crisp hairline photo rim so bright/dark photos pop cleanly against the frame
+      ctx.save();
+      ctx.strokeStyle = light ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 2;
+      for (const s of m.slots) {
+        ctx.strokeRect(s.rect.x - 1, s.rect.y - 1, s.rect.w + 2, s.rect.h + 2);
+      }
+      // Subtle dashed print cut-line down the middle of dual 6×2 strips (Layouts A, B, C, D)
+      if (m.isDualStrip) {
+        ctx.strokeStyle = light ? 'rgba(0,0,0,0.22)' : 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([12, 10]);
+        ctx.beginPath();
+        ctx.moveTo(m.canvasW / 2, 16);
+        ctx.lineTo(m.canvasW / 2, m.canvasH - 16);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    },
+    drawText(ctx, t) {
+      const fam = t.fontFamily ?? 'Pacifico';
+      const col = t.textColor ?? DEFAULT_TEXT;
+      const muted = col;
+      const weight = fam === 'Pacifico' ? 400 : 600;
+      const footerH = m.canvasH - m.footerTop;
+      const footerMid = m.footerTop + footerH / 2;
+
+      if (m.isDualStrip) {
+        // Draw crisp matching text on BOTH 6×2 strips (left strip = 0..600, right strip = 600..1200)
+        const stripW = m.canvasW / 2;
+        for (const stripX of [0, stripW]) {
+          const { x, align } = bandAlignX(t.align, stripX, stripW);
+          const maxW = stripW - 92;
+
+          if (cfg.textMode === 'strip_footer') {
+            const titleY = t.dateText ? footerMid - footerH * 0.1 : footerMid;
+            drawFitted(ctx, t.footer, {
+              x,
+              align,
+              y: titleY,
+              maxW,
+              fontFamily: fam,
+              weight,
+              maxSize: scaledSize(58, t.fontSize),
+              minSize: 22,
+              color: col,
+            });
+            if (t.dateText) {
+              drawFitted(ctx, t.dateText, {
+                x,
+                align,
+                y: footerMid + footerH * 0.22,
+                maxW: maxW * 0.85,
+                fontFamily: 'Courier Prime',
+                weight: 400,
+                maxSize: 26,
+                minSize: 16,
+                color: muted,
+                letterSpacingPx: 4,
+              });
+            }
+          } else if (cfg.textMode === 'strip_top_date_footer_title') {
+            // Layout B: Date (or optional header) at top band, title at bottom band
+            const topMid = m.top / 2;
+            if (t.header && t.dateText) {
+              drawFitted(ctx, t.header, {
+                x,
+                align,
+                y: topMid - 22,
+                maxW,
+                fontFamily: fam,
+                weight,
+                maxSize: scaledSize(40, t.fontSize),
+                minSize: 18,
+                color: col,
+              });
+              drawFitted(ctx, t.dateText, {
+                x,
+                align,
+                y: topMid + 28,
+                maxW,
+                fontFamily: 'Courier Prime',
+                weight: 400,
+                maxSize: 28,
+                minSize: 16,
+                color: muted,
+                letterSpacingPx: 4,
+              });
+            } else if (t.dateText) {
+              drawFitted(ctx, t.dateText, {
+                x,
+                align,
+                y: topMid,
+                maxW,
+                fontFamily: 'Courier Prime',
+                weight: 400,
+                maxSize: 32,
+                minSize: 18,
+                color: muted,
+                letterSpacingPx: 5,
+              });
+            } else if (t.header) {
+              drawFitted(ctx, t.header, {
+                x,
+                align,
+                y: topMid,
+                maxW,
+                fontFamily: fam,
+                weight,
+                maxSize: scaledSize(46, t.fontSize),
+                minSize: 20,
+                color: col,
+              });
+            }
+            drawFitted(ctx, t.footer, {
+              x,
+              align,
+              y: footerMid,
+              maxW,
+              fontFamily: fam,
+              weight,
+              maxSize: scaledSize(58, t.fontSize),
+              minSize: 22,
+              color: col,
+            });
+          } else if (cfg.textMode === 'strip_top_title_date_footer') {
+            // Layout D: Title + Date stacked in top band, subtle footer label at bottom band
+            const topMid = m.top / 2;
+            drawFitted(ctx, t.header, {
+              x,
+              align,
+              y: t.dateText ? topMid - 20 : topMid,
+              maxW,
+              fontFamily: fam,
+              weight,
+              maxSize: scaledSize(52, t.fontSize),
+              minSize: 20,
+              color: col,
+            });
+            if (t.dateText) {
+              drawFitted(ctx, t.dateText, {
+                x,
+                align,
+                y: topMid + 34,
+                maxW: maxW * 0.85,
+                fontFamily: 'Courier Prime',
+                weight: 400,
+                maxSize: 26,
+                minSize: 16,
+                color: muted,
+                letterSpacingPx: 4,
+              });
+            }
+            if (t.footer) {
+              drawFitted(ctx, t.footer, {
+                x,
+                align,
+                y: footerMid,
+                maxW,
+                fontFamily: 'Courier Prime',
+                weight: 400,
+                maxSize: scaledSize(26, t.fontSize),
+                minSize: 16,
+                color: muted,
+                letterSpacingPx: 4,
+                upper: fam !== 'Pacifico',
+              });
+            }
+          }
+        }
+        return;
+      }
+
+      // Landscape 6×4 (4R) layouts — F, J, L (2 Frames)
+      if (cfg.textMode === 'landscape_grid_footer') {
+        // Layout F: Date on left, Title centered (respecting custom align)
+        if (t.dateText) {
+          drawFitted(ctx, t.dateText, {
+            x: 84,
+            align: 'left',
+            y: footerMid,
+            maxW: 360,
+            fontFamily: 'Courier Prime',
+            weight: 400,
+            maxSize: 32,
+            minSize: 18,
+            color: muted,
+            letterSpacingPx: 4,
+          });
+        }
+        const tx = t.align === 'left' ? 420 : t.align === 'right' ? m.canvasW - 84 : m.canvasW / 2;
+        const ta = t.align ?? 'center';
+        drawFitted(ctx, t.footer, {
+          x: tx,
+          align: ta,
+          y: footerMid,
+          maxW: 920,
+          fontFamily: fam,
+          weight,
+          maxSize: scaledSize(68, t.fontSize),
+          minSize: 26,
+          color: col,
+        });
+        return;
+      }
+
+      if (cfg.textMode === 'landscape_header_footer') {
+        // Layout J: Large title centered in top header band, date + optional footer in bottom band
+        const { x, align } = bandAlignX(t.align, 60, m.canvasW - 120);
+        drawFitted(ctx, t.header, {
+          x,
+          align,
+          y: m.top / 2,
+          maxW: m.canvasW - 220,
+          fontFamily: fam,
+          weight,
+          maxSize: scaledSize(88, t.fontSize),
+          minSize: 34,
+          color: col,
+        });
+        if (t.dateText && t.footer) {
+          drawFitted(ctx, t.dateText, {
+            x,
+            align,
+            y: footerMid - 28,
+            maxW: 800,
+            fontFamily: 'Courier Prime',
+            weight: 400,
+            maxSize: 36,
+            minSize: 20,
+            color: muted,
+            letterSpacingPx: 5,
+          });
+          drawFitted(ctx, t.footer, {
+            x,
+            align,
+            y: footerMid + 32,
+            maxW: 1100,
+            fontFamily: 'Courier Prime',
+            weight: 400,
+            maxSize: scaledSize(30, t.fontSize),
+            minSize: 18,
+            color: col,
+            letterSpacingPx: 4,
+          });
+        } else if (t.dateText) {
+          drawFitted(ctx, t.dateText, {
+            x,
+            align,
+            y: footerMid,
+            maxW: 800,
+            fontFamily: 'Courier Prime',
+            weight: 400,
+            maxSize: 40,
+            minSize: 22,
+            color: muted,
+            letterSpacingPx: 5,
+          });
+        } else if (t.footer) {
+          drawFitted(ctx, t.footer, {
+            x,
+            align,
+            y: footerMid,
+            maxW: 1100,
+            fontFamily: fam,
+            weight,
+            maxSize: scaledSize(48, t.fontSize),
+            minSize: 22,
+            color: col,
+          });
+        }
+        return;
+      }
+
+      // Layout L (2 Frames): clean bottom footer with title & date side-by-side / left-anchored like original Layout L
+      const { x, align } = bandAlignX(t.align ?? 'left', 56, m.canvasW - 112);
+      drawFitted(ctx, t.footer, {
+        x,
+        align,
+        y: t.dateText ? footerMid - 22 : footerMid,
+        maxW: 1100,
+        fontFamily: fam,
+        weight,
+        maxSize: scaledSize(62, t.fontSize),
+        minSize: 24,
+        color: col,
+      });
+      if (t.dateText) {
+        drawFitted(ctx, t.dateText, {
+          x,
+          align,
+          y: footerMid + 42,
+          maxW: 700,
+          fontFamily: 'Courier Prime',
+          weight: 400,
+          maxSize: 28,
+          minSize: 18,
+          color: muted,
+          letterSpacingPx: 4,
+        });
+      }
+    },
+  };
+}
+
+const layoutA = makeStudioLayoutTheme({
+  id: 'layout_a',
+  name: 'Layout A',
+  tagline: '6×2 strip · 3 poses with bottom footer.',
+  headerDefault: '',
+  footerDefault: 'Fun Shot',
+  textMode: 'strip_footer',
+});
+
+const layoutB = makeStudioLayoutTheme({
+  id: 'layout_b',
+  name: 'Layout B',
+  tagline: '6×2 strip · 3 poses centered with date header.',
+  headerDefault: '',
+  footerDefault: 'Fun Shot',
+  headerLabel: 'Top header (optional)',
+  textMode: 'strip_top_date_footer_title',
+});
+
+const layoutC = makeStudioLayoutTheme({
+  id: 'layout_c',
+  name: 'Layout C',
+  tagline: '6×2 strip · 4 poses with bottom footer.',
+  headerDefault: '',
+  footerDefault: 'Fun Shot',
+  textMode: 'strip_footer',
+});
+
+const layoutD = makeStudioLayoutTheme({
+  id: 'layout_d',
+  name: 'Layout D',
+  tagline: '6×2 strip · 4 poses with top title & date.',
+  headerDefault: 'Fun Shot',
+  footerDefault: 'FUN SHOT STUDIO',
+  headerLabel: 'Top title',
+  footerLabel: 'Bottom label',
+  textMode: 'strip_top_title_date_footer',
+});
+
+const layoutF = makeStudioLayoutTheme({
+  id: 'layout_f',
+  name: 'Layout F',
+  tagline: '6×4 (4R) · 2×2 grid (4 poses) with footer.',
+  headerDefault: '',
+  footerDefault: 'Fun Shot',
+  textMode: 'landscape_grid_footer',
+});
+
+const layoutJ = makeStudioLayoutTheme({
+  id: 'layout_j',
+  name: 'Layout J',
+  tagline: '6×4 (4R) · 2 poses side-by-side with header.',
+  headerDefault: 'Fun Shot',
+  footerDefault: '',
+  headerLabel: 'Top header',
+  footerLabel: 'Bottom note (optional)',
+  textMode: 'landscape_header_footer',
+});
+
+const layoutL2 = makeStudioLayoutTheme({
+  id: 'layout_l_2',
+  name: 'Layout L (2 Frames)',
+  tagline: '6×4 (4R) · 2 large frames with bottom footer.',
+  headerDefault: '',
+  footerDefault: 'Fun Shot',
+  textMode: 'landscape_l_footer',
+});
+
 export const THEMES: Record<ThemeId, ThemeDef> = {
   torn_paper_bw: tornPaper,
   retro_35mm: retro35,
@@ -600,9 +1044,18 @@ export const THEMES: Record<ThemeId, ThemeDef> = {
   valentines,
   y2k_chrome: y2k,
   custom_upload: customUpload,
+  layout_a: layoutA,
+  layout_b: layoutB,
+  layout_c: layoutC,
+  layout_d: layoutD,
+  layout_f: layoutF,
+  layout_j: layoutJ,
+  layout_l_2: layoutL2,
 };
 
 export const BUILTIN_THEME_LIST: ThemeDef[] = [tornPaper, retro35, popArt, valentines, y2k];
-export const THEME_LIST: ThemeDef[] = [tornPaper, retro35, popArt, valentines, y2k, customUpload];
+export const CLASSIC_THEME_LIST: ThemeDef[] = [tornPaper, retro35, popArt, valentines, y2k, customUpload];
+export const STUDIO_LAYOUT_LIST: ThemeDef[] = [layoutA, layoutB, layoutC, layoutD, layoutF, layoutJ, layoutL2];
+export const THEME_LIST: ThemeDef[] = [...CLASSIC_THEME_LIST, ...STUDIO_LAYOUT_LIST];
 /** Falls back to customUpload for dynamic DB-backed template slugs so they use the PNG/WebP overlay pipeline. */
 export const getTheme = (id: string): ThemeDef => THEMES[id as ThemeId] ?? customUpload;

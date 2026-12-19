@@ -50,27 +50,56 @@ export function Nav() {
             </a>
           </li>
         </ul>
-        <button className="md:hidden" aria-label="Toggle menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          <span className="block h-0.5 w-6 bg-ink" />
-          <span className="mt-1.5 block h-0.5 w-6 bg-ink" />
-          <span className="mt-1.5 block h-0.5 w-4 bg-ink" />
+        <button
+          type="button"
+          className="grid h-11 w-11 place-items-center rounded-full border border-hairline bg-white text-ink transition active:scale-95 md:hidden"
+          aria-label={open ? 'Close menu' : 'Open menu'}
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+        >
+          {open ? (
+            <span className="text-xl leading-none" aria-hidden>×</span>
+          ) : (
+            <span className="flex flex-col items-end gap-1.5" aria-hidden>
+              <span className="block h-0.5 w-5 rounded-full bg-ink" />
+              <span className="block h-0.5 w-5 rounded-full bg-ink" />
+              <span className="block h-0.5 w-3.5 rounded-full bg-ink" />
+            </span>
+          )}
         </button>
       </nav>
       {open && (
-        <ul className="flex flex-col gap-4 border-t border-hairline bg-cream px-5 py-5 text-xs font-medium uppercase tracking-[0.2em] md:hidden">
-          {links.map((l) => (
-            <li key={l.href}>
-              <Link href={l.href} onClick={() => setOpen(false)}>
-                {l.label}
-              </Link>
+        <>
+          <div
+            className="fixed inset-0 top-[73px] z-30 bg-ink/25 backdrop-blur-[2px] md:hidden"
+            onClick={() => setOpen(false)}
+            aria-hidden
+          />
+          <ul className="relative z-40 flex flex-col border-t border-hairline bg-cream px-5 py-3 text-xs font-semibold uppercase tracking-[0.2em] shadow-soft md:hidden">
+            {links.map((l) => (
+              <li key={l.href} className="border-b border-hairline/70 last:border-b-0">
+                <Link
+                  href={l.href}
+                  className="flex min-h-[48px] items-center justify-between text-ink transition active:text-pop"
+                  onClick={() => setOpen(false)}
+                >
+                  <span>{l.label}</span>
+                  <span aria-hidden className="text-ink/40">→</span>
+                </Link>
+              </li>
+            ))}
+            <li className="pt-2 pb-1">
+              <a
+                href={GITHUB_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="flex min-h-[48px] items-center justify-center rounded-full border border-ink/25 bg-white text-ink transition active:bg-ink active:text-white"
+              >
+                Open Source
+              </a>
             </li>
-          ))}
-          <li>
-            <a href={GITHUB_URL} target="_blank" rel="noreferrer">
-              Open Source
-            </a>
-          </li>
-        </ul>
+          </ul>
+        </>
       )}
     </header>
   );

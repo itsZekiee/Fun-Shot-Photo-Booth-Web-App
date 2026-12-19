@@ -34,12 +34,10 @@ export function CommunityGallery({ items, cap }: { items: GalleryItem[]; cap: nu
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={item.url}
-                    alt={`Community dual-column photo strip${item.displayName ? ` by ${item.displayName}` : ''}`}
+                    alt={`Community photo strip${item.displayName ? ` by ${item.displayName}` : ''}`}
                     crossOrigin="anonymous"
                     loading="lazy"
-                    width={1200}
-                    height={3200}
-                    className="block h-auto w-full"
+                    className="block h-auto w-full object-contain"
                   />
                 ) : (
                   <SampleStrip themeId={BUILTIN_THEME_LIST[i % BUILTIN_THEME_LIST.length].id} scale={0.2} />

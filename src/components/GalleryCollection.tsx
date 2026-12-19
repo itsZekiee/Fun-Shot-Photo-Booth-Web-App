@@ -68,18 +68,16 @@ export function GalleryCollection({ items }: { items: GalleryItem[] }) {
                 aria-label={`Inspect strip${item.displayName ? ` by ${item.displayName}` : ''}`}
               >
                 <div
-                  className="w-[180px] overflow-hidden rounded-[4px] border border-hairline shadow-soft transition duration-300 group-hover:rotate-0 sm:w-[200px]"
+                  className="max-w-[260px] w-full overflow-hidden rounded-[4px] border border-hairline shadow-soft transition duration-300 group-hover:rotate-0"
                   style={{ transform: `rotate(${i % 2 ? 1.5 : -1.5}deg)` }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={item.url}
-                    alt={`Community dual-column photo strip${item.displayName ? ` by ${item.displayName}` : ''}`}
+                    alt={`Community photo strip${item.displayName ? ` by ${item.displayName}` : ''}`}
                     crossOrigin="anonymous"
                     loading="lazy"
-                    width={1200}
-                    height={3200}
-                    className="block h-auto w-full"
+                    className="block max-h-[380px] w-auto mx-auto h-auto max-w-full object-contain"
                   />
                 </div>
               </button>
@@ -135,13 +133,13 @@ export function GalleryCollection({ items }: { items: GalleryItem[] }) {
             >
               ×
             </button>
-            <div className="mx-auto w-[min(78vw,340px)] overflow-hidden rounded-[6px] shadow-soft">
+            <div className="mx-auto w-[min(86vw,540px)] overflow-hidden rounded-[6px] shadow-soft">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={lightbox.url}
                 alt={`Full preview of community strip${lightbox.displayName ? ` by ${lightbox.displayName}` : ''}`}
                 crossOrigin="anonymous"
-                className="block h-auto w-full"
+                className="mx-auto block max-h-[75vh] w-auto max-w-full object-contain"
               />
             </div>
             <p className="mt-4 text-center font-mono text-xs uppercase tracking-[0.2em] text-ink/65">

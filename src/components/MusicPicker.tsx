@@ -187,15 +187,15 @@ export function MusicPicker({ initial, onChange }: Props) {
           />
           <div className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
             <label className="block">
-              <span className="text-ink/60">Start (music_start_sec)</span>
-              <input type="range" min={0} max={Math.max(0, total - dur)} step={0.1} value={start} onChange={(e) => setStart(Number(e.target.value))} className="w-full accent-pop" />
+              <span className="text-ink/60">Start time ({fmt(start)})</span>
+              <input type="range" min={0} max={Math.max(0, total - dur)} step={0.1} value={start} onChange={(e) => setStart(Number(e.target.value))} className="mt-1 w-full accent-pop" />
             </label>
             <label className="block">
-              <span className="text-ink/60">Length (music_duration_sec)</span>
-              <input type="range" min={MIN_SNIPPET_SEC} max={maxDur} step={0.5} value={dur} onChange={(e) => { const d = Number(e.target.value); setDur(d); setStart((s) => Math.min(s, Math.max(0, total - d))); }} className="w-full accent-pop" />
+              <span className="text-ink/60">Clip length ({dur.toFixed(1)}s)</span>
+              <input type="range" min={MIN_SNIPPET_SEC} max={maxDur} step={0.5} value={dur} onChange={(e) => { const d = Number(e.target.value); setDur(d); setStart((s) => Math.min(s, Math.max(0, total - d))); }} className="mt-1 w-full accent-pop" />
             </label>
           </div>
-          <button className="ghost-btn mt-3" onClick={playing ? stop : play}>{playing ? '■ Stop' : '▶ Preview snippet'}</button>
+          <button type="button" className="ghost-btn mt-3 w-full sm:w-auto" onClick={playing ? stop : play}>{playing ? '■ Stop' : '▶ Preview snippet'}</button>
           {audio.trackId === null && <p className="mt-2 text-[11px] text-ink/50">Your own audio stays on this device and is only used in your MP4.</p>}
         </div>
       )}

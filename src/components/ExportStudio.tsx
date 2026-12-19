@@ -4,6 +4,7 @@ import { api } from '@/lib/client/api';
 import { decodeUrl, playSnippet } from '@/lib/client/audio';
 import { columnUrls, type SessionView, type Track } from '@/lib/client/types';
 import { useImages, useSingleImage } from '@/lib/client/useImages';
+import { getLayoutManifest } from '@/lib/frames/geometry';
 import { loadThemeFonts, type StripState } from '@/lib/frames/render';
 import { getTheme } from '@/lib/frames/themes';
 import { FILTER_LABELS } from '@/lib/ids';
@@ -45,8 +46,9 @@ export function ExportStudio({ slug, session, onDeleted }: Props) {
   const [feedbackDone, setFeedbackDone] = useState(false);
   const prompted = useRef(false);
 
-  const leftImgs = useImages(columnUrls(session.frames, 'LEFT'));
-  const rightImgs = useImages(columnUrls(session.frames, 'RIGHT'));
+  const manifest = getLayoutManifest(session.frameTemplateId);
+  const leftImgs = useImages(columnUrls(session.frames, 'LEFT', manifest.rows));
+  const rightImgs = useImages(columnUrls(session.frames, 'RIGHT', manifest.rows));
   const customFrameImg = useSingleImage(session.dynamicTemplate?.overlayImageUrl ?? session.customFrameUrl);
   const date = useMemo(() => (session.p2CompletedAt ? new Date(session.p2CompletedAt) : new Date()), [session.p2CompletedAt]);
 
@@ -180,19 +182,23 @@ export function ExportStudio({ slug, session, onDeleted }: Props) {
   const ready = leftImgs.every(Boolean) && rightImgs.every(Boolean);
 
   return (
-    <div className="mx-auto max-w-6xl px-5 py-10 md:px-10">
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-5 sm:py-10 md:px-10">
       <p className="eyebrow">export studio · completed</p>
-      <h1 className="mt-2 font-display text-4xl font-semibold md:text-5xl">Your dual strip is ready</h1>
+      <h1 className="mt-2 font-display text-3xl font-semibold sm:text-4xl md:text-5xl">Your photo strip is ready</h1>
 
-      <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,360px)_1fr]">
+      <div className="mt-6 grid gap-6 sm:mt-10 lg:grid-cols-[minmax(0,380px)_1fr] lg:gap-10">
         <div className="lg:sticky lg:top-24 lg:self-start">
-          <div className="rounded-3xl border border-hairline bg-white p-5 shadow-card">
-            <div className="mx-auto max-w-[320px] overflow-hidden rounded-[4px] shadow-soft">
-              <StripCanvas state={state} scale={0.3} label="Your final strip" />
+          <div className="rounded-3xl border border-hairline bg-white p-4 shadow-card sm:p-5">
+            <div
+              className={`mx-auto overflow-hidden rounded-[4px] shadow-soft ${
+                manifest.orientation === 'landscape' ? 'max-w-[340px] sm:max-w-[380px]' : 'max-w-[235px] sm:max-w-[300px] lg:max-w-[320px]'
+              }`}
+            >
+              <StripCanvas state={state} scale={manifest.orientation === 'landscape' ? 0.25 : 0.3} label="Your final strip" />
             </div>
           </div>
           <p className="mt-3 text-center font-mono text-[11px] uppercase tracking-widest text-ink/50">
-            1200 × 3200 · {theme.name}
+            {manifest.canvasW} × {manifest.canvasH} · {theme.name}
           </p>
         </div>
 
@@ -244,14 +250,14 @@ export function ExportStudio({ slug, session, onDeleted }: Props) {
 
           <section className="panel">
             <h2 className="text-sm font-semibold">Download</h2>
-            <div className="mt-4 flex flex-wrap gap-3">
-              <button type="button" className="pill-btn" disabled={!!busy || !ready} onClick={() => run('png')}>
+            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:gap-3">
+              <button type="button" className="pill-btn min-h-[48px] px-4 sm:px-7" disabled={!!busy || !ready} onClick={() => run('png')}>
                 {busy === 'png' ? 'Rendering…' : 'PNG · lossless'}
               </button>
-              <button type="button" className="pill-btn" disabled={!!busy || !ready} onClick={() => run('jpg')}>
+              <button type="button" className="pill-btn min-h-[48px] px-4 sm:px-7" disabled={!!busy || !ready} onClick={() => run('jpg')}>
                 {busy === 'jpg' ? 'Rendering…' : 'JPG'}
               </button>
-              <button type="button" className="pop-btn" disabled={!!busy || !ready} onClick={() => run('mp4')}>
+              <button type="button" className="pop-btn col-span-2 min-h-[48px] sm:col-span-1 sm:px-7" disabled={!!busy || !ready} onClick={() => run('mp4')}>
                 {busy === 'mp4' ? 'Encoding…' : song ? 'MP4 + song' : 'MP4'}
               </button>
             </div>
@@ -271,7 +277,7 @@ export function ExportStudio({ slug, session, onDeleted }: Props) {
               </p>
             )}
             <p className="mt-3 text-[11px] text-ink/45">
-              MP4 is H.264 + AAC (yuv420p, 720×1920), encoded client-side with ffmpeg.wasm (with automatic single-threaded mobile fallback).
+              MP4 is H.264 + AAC (yuv420p, {manifest.mp4W}×{manifest.mp4H}), encoded client-side with ffmpeg.wasm (with automatic single-threaded mobile fallback).
             </p>
           </section>
 

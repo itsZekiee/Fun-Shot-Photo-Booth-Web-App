@@ -36,5 +36,5 @@ export interface Track {
   audioUrl: string;
 }
 
-export const columnUrls = (frames: FrameView[], side: 'LEFT' | 'RIGHT'): (string | null)[] =>
-  [1, 2, 3, 4].map((r) => frames.find((f) => f.side === side && f.rowIndex === r)?.url ?? null);
+export const columnUrls = (frames: FrameView[], side: 'LEFT' | 'RIGHT', rowCount = 4): (string | null)[] =>
+  Array.from({ length: rowCount }, (_, i) => frames.find((f) => f.side === side && f.rowIndex === i + 1)?.url ?? null);
