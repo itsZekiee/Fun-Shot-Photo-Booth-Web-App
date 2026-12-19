@@ -3,11 +3,11 @@
 @tailwind utilities;
 
 :root {
-  --cream: #faf8f5;
-  --blush: #efeae3;
-  --hairline: #e5e0d8;
-  --ink: #1a1a1a;
-  --pop: #ff3b6b;
+  --cream: #fffdf8;
+  --blush: #ffe9e1;
+  --hairline: #e8e0d5;
+  --ink: #14121a;
+  --pop: #ff2e63;
 }
 
 html {
@@ -53,18 +53,38 @@ body {
     @apply rounded-3xl border border-hairline bg-white p-5 shadow-card sm:p-6;
   }
   .editorial-btn {
-    @apply inline-flex items-center justify-center gap-2 border border-ink bg-ink px-7 py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-cream transition duration-200 hover:-translate-y-0.5 hover:bg-espresso active:translate-y-0;
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-pop px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.18em] text-white shadow-glow transition duration-200 hover:-translate-y-0.5 hover:bg-[#e82256] active:translate-y-0;
   }
   .editorial-outline-btn {
-    @apply inline-flex items-center justify-center gap-2 border border-ink/35 bg-transparent px-7 py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-ink transition duration-200 hover:border-ink hover:bg-ink hover:text-cream active:scale-[0.99];
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-ink/25 bg-white px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.18em] text-ink transition duration-200 hover:-translate-y-0.5 hover:border-ink hover:bg-ink hover:text-white active:translate-y-0;
   }
   .polaroid {
-    @apply relative bg-white p-2.5 pb-6 shadow-polaroid ring-1 ring-ink/[0.06] transition duration-300;
+    @apply relative bg-white p-2.5 pb-6 shadow-polaroid ring-1 ring-ink/[0.07] transition duration-300;
   }
   .washi-tape {
-    @apply pointer-events-none absolute -top-3 left-1/2 z-30 h-5 w-16 -translate-x-1/2 -rotate-2 bg-[#DFD4C0]/85 shadow-[0_1px_2px_rgba(44,38,33,0.14)] backdrop-blur-[1px];
+    @apply pointer-events-none absolute -top-3 left-1/2 z-30 h-5 w-16 -translate-x-1/2 -rotate-2 shadow-[0_2px_4px_rgba(18,16,24,0.18)] backdrop-blur-[1px];
     clip-path: polygon(2% 8%, 97% 0%, 100% 42%, 98% 95%, 3% 100%, 0% 56%);
   }
+  .tape-coral {
+    background: rgba(255, 46, 99, 0.72);
+  }
+  .tape-gold {
+    background: rgba(255, 183, 3, 0.78);
+  }
+  .tape-cobalt {
+    background: rgba(59, 130, 246, 0.72);
+  }
+  .tape-teal {
+    background: rgba(20, 184, 166, 0.74);
+  }
+  .tape-cream {
+    background: rgba(235, 221, 198, 0.88);
+  }
+}
+
+.studio-grain {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 0);
+  background-size: 22px 22px;
 }
 
 .no-scrollbar::-webkit-scrollbar {

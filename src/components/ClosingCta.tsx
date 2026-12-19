@@ -34,69 +34,79 @@ export function ClosingCta() {
     <section
       id="join-booth"
       aria-label="Start shooting or join a friend"
-      className="relative scroll-mt-20 overflow-hidden bg-cream pt-16 pb-20 md:pt-24 md:pb-24"
+      className="studio-grain relative scroll-mt-20 overflow-hidden bg-gradient-to-br from-[#1C1026] via-[#13111C] to-[#231227] py-20 text-white md:py-28"
     >
-      {/* Subtle warm taupe editorial ribbon across top inspired by Reference #1 ("Kind Words" band) */}
-      <div className="border-y border-espresso/15 bg-taupe px-5 py-4 text-center text-cream/90">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-4 gap-y-1">
-          <span className="font-script text-2xl text-cream">free &amp; open source</span>
-          <span aria-hidden className="hidden h-px w-10 bg-cream/35 sm:inline-block" />
-          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-cream/85">
-            No accounts · No watermarks · Auto-deletes raw captures in 48 hours
-          </p>
-        </div>
-      </div>
+      {/* Warm velvet studio glows */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -left-24 top-10 h-96 w-96 rounded-full bg-pop/25 blur-[130px]"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -right-24 bottom-8 h-96 w-96 rounded-full bg-marigold/20 blur-[130px]"
+      />
 
-      {/* Reference #1 Scrapbook Finale: Flanking taped Polaroid clusters + centered script CTA + Reference #3 underline join form */}
-      <div className="mx-auto mt-14 max-w-7xl px-5 md:mt-20 md:px-10">
-        <div className="grid items-center gap-10 lg:grid-cols-[0.82fr_1.2fr_0.82fr] lg:gap-8">
+      <div className="relative mx-auto max-w-7xl px-5 md:px-10">
+        <div className="grid items-center gap-10 lg:grid-cols-[0.8fr_1.24fr_0.8fr] lg:gap-8">
           {/* Left taped Polaroid cluster (desktop) */}
-          <div className="relative hidden min-h-[300px] items-center justify-center lg:flex">
-            <div className="polaroid absolute left-2 top-3 w-36 -rotate-[6deg] p-2 pb-5">
-              <span className="washi-tape w-12 -rotate-3" aria-hidden />
+          <div className="relative hidden min-h-[310px] items-center justify-center lg:flex">
+            <div className="polaroid absolute left-1 top-3 w-36 -rotate-[7deg] p-2 pb-5">
+              <span className="washi-tape tape-gold w-12 -rotate-3" aria-hidden />
               <div className="overflow-hidden bg-cream">
                 <SampleStrip themeId="retro_35mm" scale={0.17} />
               </div>
-              <p className="mt-1.5 text-center font-mono text-[8px] uppercase tracking-[0.2em] text-ink/65">
+              <p className="mt-1.5 text-center font-mono text-[8px] font-bold uppercase tracking-[0.18em] text-ink/75">
                 Retro 35mm
               </p>
             </div>
-            <div className="polaroid absolute bottom-0 right-2 z-10 w-32 rotate-[5deg] p-2 pb-5">
-              <span className="washi-tape w-10 rotate-2" aria-hidden />
+            <div className="polaroid absolute bottom-0 right-1 z-10 w-32 rotate-[6deg] p-2 pb-5">
+              <span className="washi-tape tape-coral w-10 rotate-2" aria-hidden />
               <div className="overflow-hidden bg-cream">
                 <SampleStrip themeId="pop_art" scale={0.16} />
               </div>
-              <p className="mt-1.5 text-center font-mono text-[8px] uppercase tracking-[0.2em] text-ink/65">
+              <p className="mt-1.5 text-center font-mono text-[8px] font-bold uppercase tracking-[0.18em] text-ink/75">
                 Pop Art
               </p>
             </div>
           </div>
 
-          {/* Center editorial invitation & minimalist underline invite-code joiner */}
+          {/* Center invitation & sleek joiner */}
           <div className="mx-auto max-w-xl text-center">
-            <p className="font-script text-4xl leading-tight text-espresso sm:text-5xl">
-              Let&apos;s frame your story together
-            </p>
-            <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-ink/65">
-              Pick a frame, shoot your four left-column poses in under a minute, and send your friend a private link to finish the strip.
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#FFD166]">
+              Free · Instant · Zero Watermarks
+            </span>
+            <h2 className="mt-5 font-display text-4xl font-semibold leading-[1.05] text-white sm:text-5xl">
+              Let&apos;s frame your story{' '}
+              <span className="bg-gradient-to-r from-[#FF4D7D] via-[#FF8A5B] to-[#FFD166] bg-clip-text italic font-normal text-transparent">
+                together
+              </span>
+            </h2>
+            <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-white/75">
+              Pick a frame, shoot your four left-column poses in under a minute, and send your friend a private invite link to finish the strip.
             </p>
 
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Link href="/booth" className="editorial-btn min-h-[50px] w-full bg-espresso px-9 hover:bg-ink sm:w-auto">
+              <Link href="/booth" className="editorial-btn min-h-[52px] w-full px-9 sm:w-auto">
                 Start Booth
                 <span aria-hidden>→</span>
               </Link>
-              <Link href="/booth?frame=custom_upload" className="editorial-outline-btn min-h-[50px] w-full px-7 sm:w-auto">
+              <Link
+                href="/booth?frame=custom_upload"
+                className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.18em] text-white backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-white hover:bg-white hover:text-ink sm:w-auto"
+              >
                 Upload Custom Frame
               </Link>
             </div>
 
-            {/* Minimalist underline-only join form inspired by Reference #3 ("Let's work together") */}
-            <div className="mt-12 border-t border-hairline pt-9">
-              <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-taupe">
+            {/* Sleek dark-glass underline join bar */}
+            <div className="mt-11 rounded-3xl border border-white/15 bg-white/[0.07] p-5 backdrop-blur-md sm:p-6">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#FFD166]">
                 Joining a friend&apos;s session?
               </p>
-              <form onSubmit={handleJoin} className="mx-auto mt-4 flex max-w-md flex-col items-stretch gap-3 sm:flex-row sm:items-end">
+              <form
+                onSubmit={handleJoin}
+                className="mx-auto mt-3.5 flex flex-col items-stretch gap-3 sm:flex-row sm:items-end"
+              >
                 <div className="flex-1 text-left">
                   <label htmlFor="invite-join-input" className="sr-only">
                     Invite link or code
@@ -110,37 +120,37 @@ export function ClosingCta() {
                       if (error) setError('');
                     }}
                     placeholder="Paste /b/invite-code or full link…"
-                    className="w-full border-b border-ink/30 bg-transparent px-1 py-2.5 text-sm text-ink placeholder:text-ink/40 outline-none transition focus:border-ink"
+                    className="w-full border-b border-white/30 bg-transparent px-1 py-2.5 text-sm text-white placeholder:text-white/45 outline-none transition focus:border-[#FFD166]"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="editorial-btn min-h-[42px] shrink-0 px-6 py-2.5"
+                  className="min-h-[44px] shrink-0 rounded-full bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-ink transition hover:bg-[#FFD166] active:scale-95"
                 >
                   Join →
                 </button>
               </form>
-              {error && <p className="mt-2.5 text-xs text-pop">{error}</p>}
+              {error && <p className="mt-2.5 text-xs text-[#FF8FA3]">{error}</p>}
             </div>
           </div>
 
           {/* Right taped Polaroid cluster (desktop) */}
-          <div className="relative hidden min-h-[300px] items-center justify-center lg:flex">
-            <div className="polaroid absolute right-2 top-3 w-36 rotate-[6deg] p-2 pb-5">
-              <span className="washi-tape w-12 rotate-3" aria-hidden />
+          <div className="relative hidden min-h-[310px] items-center justify-center lg:flex">
+            <div className="polaroid absolute right-1 top-3 w-36 rotate-[7deg] p-2 pb-5">
+              <span className="washi-tape tape-cobalt w-12 rotate-3" aria-hidden />
               <div className="overflow-hidden bg-cream">
                 <SampleStrip themeId="torn_paper_bw" scale={0.17} />
               </div>
-              <p className="mt-1.5 text-center font-mono text-[8px] uppercase tracking-[0.2em] text-ink/65">
+              <p className="mt-1.5 text-center font-mono text-[8px] font-bold uppercase tracking-[0.18em] text-ink/75">
                 Torn Paper
               </p>
             </div>
-            <div className="polaroid absolute bottom-0 left-2 z-10 w-32 -rotate-[5deg] p-2 pb-5">
-              <span className="washi-tape w-10 -rotate-2" aria-hidden />
+            <div className="polaroid absolute bottom-0 left-1 z-10 w-32 -rotate-[6deg] p-2 pb-5">
+              <span className="washi-tape tape-teal w-10 -rotate-2" aria-hidden />
               <div className="overflow-hidden bg-cream">
                 <SampleStrip themeId="valentines" scale={0.16} />
               </div>
-              <p className="mt-1.5 text-center font-mono text-[8px] uppercase tracking-[0.2em] text-ink/65">
+              <p className="mt-1.5 text-center font-mono text-[8px] font-bold uppercase tracking-[0.18em] text-ink/75">
                 Valentines
               </p>
             </div>
