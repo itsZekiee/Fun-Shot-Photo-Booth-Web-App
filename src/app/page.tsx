@@ -1,7 +1,11 @@
 import { Hero } from '@/components/Hero';
+import { TrustStrip } from '@/components/TrustStrip';
 import { FrameStudioShowcase } from '@/components/FrameStudioShowcase';
 import { HowItWorks } from '@/components/HowItWorks';
+import { FeatureHighlights } from '@/components/FeatureHighlights';
 import { CommunityGallery } from '@/components/CommunityGallery';
+import { FaqSection } from '@/components/FaqSection';
+import { ClosingCta } from '@/components/ClosingCta';
 import { galleryCap, listGallery, type GalleryItem } from '@/lib/server/booth';
 import { listFrameTemplates } from '@/lib/server/admin';
 import type { DynamicFrameTemplate } from '@/lib/ids';
@@ -19,9 +23,13 @@ export default async function Home() {
   return (
     <>
       <Hero />
+      <TrustStrip />
       <FrameStudioShowcase dynamicTemplates={dynamicTemplates} />
       <HowItWorks />
+      <FeatureHighlights />
       <CommunityGallery items={items} cap={galleryCap()} />
+      <FaqSection />
+      <ClosingCta />
     </>
   );
 }

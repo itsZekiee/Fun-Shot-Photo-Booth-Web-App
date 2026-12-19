@@ -35,8 +35,23 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/#how" className="transition hover:text-ink">
+                  How It Works
+                </Link>
+              </li>
+              <li>
+                <Link href="/#features" className="transition hover:text-ink">
+                  Studio Features
+                </Link>
+              </li>
+              <li>
                 <Link href="/gallery" className="transition hover:text-ink">
                   Community Gallery
+                </Link>
+              </li>
+              <li>
+                <Link href="/#faq" className="transition hover:text-ink">
+                  FAQ
                 </Link>
               </li>
             </ul>
