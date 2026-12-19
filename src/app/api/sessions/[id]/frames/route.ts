@@ -7,6 +7,7 @@ export const POST = route<{ params: Promise<{ id: string }> }>(async (req, { par
   const { id } = await params;
   const s = await authP1(id, p1Token(req));
   const body = await readJson(req);
-  await registerFrame(s, 'LEFT', body.rowIndex, body.key);
+  const side = s.mode === 'KIOSK_IN_PERSON' && body.side === 'RIGHT' ? 'RIGHT' : 'LEFT';
+  await registerFrame(s, side, body.rowIndex, body.key);
   return json({ ok: true });
 });

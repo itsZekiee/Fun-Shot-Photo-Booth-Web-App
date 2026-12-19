@@ -32,6 +32,7 @@ async function cleanupDraft() {
   const pg = new PGlite(join(root, '.data', 'pglite'));
   await pg.waitReady;
   await pg.query(`DELETE FROM booth_sessions WHERE share_slug = $1`, [DRAFT_SLUG]);
+  await pg.query(`DELETE FROM businesses WHERE slug LIKE 'e2e-cafe-%'`);
   await pg.close();
 }
 
@@ -55,6 +56,19 @@ async function main() {
   const server = spawn(process.execPath, [nextBin, 'dev', '-p', String(PORT), '-H', '127.0.0.1'], {
     cwd: root,
     stdio: ['ignore', 'pipe', 'pipe'],
+    env: {
+      ...process.env,
+      DATABASE_URL: '',
+      POSTGRES_URL: '',
+      POSTGRES_PRISMA_URL: '',
+      RESEND_API_KEY: '',
+      S3_BUCKET: '',
+      S3_BUCKET_NAME: '',
+      S3_ACCESS_KEY_ID: '',
+      S3_SECRET_ACCESS_KEY: '',
+      AWS_ROLE_ARN: '',
+      BUSINESS_MODE_ENABLED: 'true',
+    },
   });
   let stderr = '';
   server.stderr.on('data', (d) => {

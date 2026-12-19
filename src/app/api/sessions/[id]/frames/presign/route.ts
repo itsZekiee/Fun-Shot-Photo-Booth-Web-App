@@ -8,5 +8,6 @@ export const POST = route<{ params: Promise<{ id: string }> }>(async (req, { par
   const { id } = await params;
   const s = await authP1(id, p1Token(req));
   const body = await readJson(req);
-  return json(await presignFrame(s, 'LEFT', body.rowIndex, body.contentType as string | undefined));
+  const side = s.mode === 'KIOSK_IN_PERSON' && body.side === 'RIGHT' ? 'RIGHT' : 'LEFT';
+  return json(await presignFrame(s, side, body.rowIndex, body.contentType as string | undefined));
 });

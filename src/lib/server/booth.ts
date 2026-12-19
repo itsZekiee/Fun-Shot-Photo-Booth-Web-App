@@ -24,6 +24,7 @@ import {
   type CustomFontFamily,
   type CustomTextConfig,
   type DynamicFrameTemplate,
+  type SessionMode,
   type SessionStatus,
   type TextAlign,
 } from '../ids';
@@ -34,6 +35,8 @@ export interface SessionRow {
   id: string;
   share_slug: string;
   status: SessionStatus;
+  business_id: string | null;
+  mode: SessionMode;
   p1_token_hash: string;
   p1_email: string | null;
   p2_email: string | null;
@@ -54,7 +57,7 @@ export interface SessionRow {
 }
 
 const TS = (c: string) => `to_char(${c}, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS ${c}`;
-const SESSION_COLS = `id, share_slug, status, p1_token_hash, p1_email, p2_email, ${TS('invite_sent_at')},
+const SESSION_COLS = `id, share_slug, status, business_id, COALESCE(mode, 'REMOTE_DUO') AS mode, p1_token_hash, p1_email, p2_email, ${TS('invite_sent_at')},
   frame_template_id, custom_frame_url, frame_bg_color, filter_preset, custom_texts, show_date_stamp,
   music_track_id, music_start_sec::float8 AS music_start_sec, music_duration_sec::float8 AS music_duration_sec,
   ${TS('p1_completed_at')}, ${TS('p2_completed_at')}, ${TS('expires_at')}, (expires_at <= NOW()) AS expired`;
@@ -107,10 +110,16 @@ export function sanitizeCustomTexts(raw: unknown, existing: CustomTextConfig = {
 
 /* ------------------------------------------------------------------ lookup / auth */
 
-async function lookupDynamicTemplate(slug: string, includeInactive = false): Promise<DynamicFrameTemplate | null> {
+export async function lookupDynamicTemplate(
+  slug: string,
+  includeInactive = false,
+  businessId: string | null = null,
+): Promise<DynamicFrameTemplate | null> {
   if ((THEME_IDS as readonly string[]).includes(slug)) return null;
   if (!/^[a-z0-9][a-z0-9_-]{1,62}$/.test(slug)) return null;
   try {
+    const scopeSql = businessId ? '(business_id IS NULL OR business_id = $2)' : 'business_id IS NULL';
+    const params = businessId ? [slug, businessId] : [slug];
     const rows = await (await getDb()).query<{
       id: string;
       slug: string;
@@ -131,9 +140,9 @@ async function lookupDynamicTemplate(slug: string, includeInactive = false): Pro
               default_bg_color, default_filter_preset, default_font_family, default_font_size,
               default_text_color, default_align, sort_order, is_active
        FROM frame_templates
-       WHERE slug = $1 ${includeInactive ? '' : 'AND is_active = TRUE'}
+       WHERE slug = $1 AND ${scopeSql} ${includeInactive ? '' : 'AND is_active = TRUE'}
        LIMIT 1`,
-      [slug],
+      params,
     );
     const r = rows[0];
     if (!r) return null;
@@ -281,7 +290,7 @@ export async function frameViews(sessionId: string): Promise<FrameView[]> {
 export async function sessionView(s: SessionRow, opts: { includeSlug: boolean; includeEmails?: boolean }) {
   const [customFrameUrl, dynamicTemplate] = await Promise.all([
     s.custom_frame_url ? readUrl(s.custom_frame_url) : Promise.resolve(null),
-    lookupDynamicTemplate(s.frame_template_id, true),
+    lookupDynamicTemplate(s.frame_template_id, true, s.business_id),
   ]);
   return {
     ...(opts.includeSlug ? { shareSlug: s.share_slug } : {}),
@@ -289,6 +298,7 @@ export async function sessionView(s: SessionRow, opts: { includeSlug: boolean; i
       ? { p1Email: s.p1_email, p2Email: s.p2_email, inviteSentAt: s.invite_sent_at }
       : { hasHostEmail: !!s.p1_email }),
     status: s.status,
+    mode: s.mode,
     frameTemplateId: s.frame_template_id,
     dynamicTemplate,
     customFrameUrl,
@@ -317,6 +327,12 @@ function assertRow(row: unknown): number {
 }
 
 function assertCanShoot(s: SessionRow, side: Side) {
+  if (s.mode === 'KIOSK_IN_PERSON') {
+    if (s.status === 'COMPLETED' || s.status === 'EXPIRED') {
+      throw new ApiError(409, 'Kiosk session is already completed.', 'WRONG_STATE');
+    }
+    return;
+  }
   if (side === 'LEFT' && s.status !== 'DRAFT_P1_SHOOTING') throw new ApiError(409, 'Left column is locked.', 'LOCKED_COLUMN');
   if (side === 'RIGHT' && s.status !== 'READY_TO_SHARE' && s.status !== 'P2_IN_PROGRESS') {
     throw new ApiError(409, 'Right column is not open for shooting.', 'WRONG_STATE');
@@ -473,7 +489,7 @@ export async function updateSettings(s: SessionRow, patch: SettingsPatch) {
   if (patch.frameTemplateId !== undefined) {
     const idStr = String(patch.frameTemplateId);
     if (!(THEME_IDS as readonly string[]).includes(idStr)) {
-      const dyn = await lookupDynamicTemplate(idStr, false);
+      const dyn = await lookupDynamicTemplate(idStr, false, s.business_id);
       if (!dyn) throw new ApiError(400, 'Unknown frame template');
     }
     if (s.status !== 'DRAFT_P1_SHOOTING') {
@@ -773,6 +789,8 @@ export async function cleanupExpired() {
        AND NOT EXISTS (SELECT 1 FROM session_feedback f WHERE f.session_id = s.id)
      RETURNING s.id`,
   );
+  // Also prune expired/consumed business auth tokens cleanly
+  await db.query(`DELETE FROM business_auth_tokens WHERE expires_at < NOW() OR consumed_at IS NOT NULL`).catch(() => {});
   return { expiredSessions: expired.length, purgedFrames, deletedSessions: removed.length };
 }
 

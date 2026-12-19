@@ -529,7 +529,7 @@ export async function listFrameTemplates(includeInactive = false): Promise<Dynam
               default_bg_color, default_filter_preset, default_font_family, default_font_size,
               default_text_color, default_align, sort_order, is_active, ${TS('created_at')}
        FROM frame_templates
-       ${includeInactive ? '' : 'WHERE is_active = TRUE'}
+       WHERE business_id IS NULL ${includeInactive ? '' : 'AND is_active = TRUE'}
        ORDER BY sort_order ASC, created_at DESC`,
     );
     return Promise.all(rows.map(mapFrameTemplateRow));
@@ -547,7 +547,7 @@ export async function getFrameTemplateBySlug(slug: string, includeInactive = fal
               default_bg_color, default_filter_preset, default_font_family, default_font_size,
               default_text_color, default_align, sort_order, is_active, ${TS('created_at')}
        FROM frame_templates
-       WHERE slug = $1 ${includeInactive ? '' : 'AND is_active = TRUE'}
+       WHERE slug = $1 AND business_id IS NULL ${includeInactive ? '' : 'AND is_active = TRUE'}
        LIMIT 1`,
       [slug],
     );
@@ -755,7 +755,7 @@ export async function updateFrameTemplate(id: string, patch: FrameTemplateInput)
 export async function deleteFrameTemplate(id: string) {
   if (!UUID_RE.test(id)) throw new ApiError(400, 'Invalid frame template ID');
   const rows = await (await getDb()).query<{ overlay_image_url: string; thumbnail_url: string | null }>(
-    `DELETE FROM frame_templates WHERE id = $1 RETURNING overlay_image_url, thumbnail_url`,
+    `DELETE FROM frame_templates WHERE id = $1 AND business_id IS NULL RETURNING overlay_image_url, thumbnail_url`,
     [id],
   );
   if (!rows[0]) throw new ApiError(404, 'Frame template not found');
@@ -765,4 +765,19 @@ export async function deleteFrameTemplate(id: string) {
   if (keys.length) await deleteObjects(keys);
   revalidatePath('/');
   revalidatePath('/booth');
+}
+
+/* ============================================================================
+ * MODULE 4: OPTIONAL ADMIN BUSINESS ABUSE MODERATION (SUSPEND / REACTIVATE)
+ * ========================================================================== */
+
+export async function setAdminBusinessStatus(id: string, status: 'ACTIVE' | 'SUSPENDED') {
+  if (!UUID_RE.test(id)) throw new ApiError(400, 'Invalid business ID');
+  const rows = await (await getDb()).query<{ id: string; slug: string; status: string }>(
+    `UPDATE businesses SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING id, slug, status`,
+    [status, id],
+  );
+  if (!rows[0]) throw new ApiError(404, 'Business not found');
+  revalidatePath(`/kiosk/${rows[0].slug}`);
+  return rows[0];
 }

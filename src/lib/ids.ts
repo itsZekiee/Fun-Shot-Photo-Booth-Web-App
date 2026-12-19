@@ -135,3 +135,58 @@ export const MAX_FONT_SIZE = 72;
 export const MIN_SNIPPET_SEC = 3;
 export const MAX_SNIPPET_SEC = 30;
 export const MAX_CUSTOM_FRAME_BYTES = 8 * 1024 * 1024;
+export const MAX_BUSINESS_LOGO_BYTES = 2 * 1024 * 1024;
+
+export const BUSINESS_STATUSES = ['ACTIVE', 'SUSPENDED'] as const;
+export type BusinessStatus = (typeof BUSINESS_STATUSES)[number];
+
+export const BUSINESS_TYPES = [
+  'cafe',
+  'bar_restaurant',
+  'event_venue',
+  'wedding',
+  'retail_popup',
+  'studio',
+  'other',
+] as const;
+export type BusinessType = (typeof BUSINESS_TYPES)[number];
+
+export const BUSINESS_TYPE_LABELS: Record<BusinessType, string> = {
+  cafe: 'Café / Coffee Shop',
+  bar_restaurant: 'Bar / Restaurant',
+  event_venue: 'Event / Party Venue',
+  wedding: 'Wedding / Celebration',
+  retail_popup: 'Retail / Pop-Up',
+  studio: 'Photo Studio',
+  other: 'Other Venue',
+};
+
+export const PRINTER_WIDTHS = [58, 80] as const;
+export type PrinterWidthMm = (typeof PRINTER_WIDTHS)[number];
+
+export const DITHER_MODES = ['atkinson', 'floyd_steinberg', 'threshold'] as const;
+export type DitherMode = (typeof DITHER_MODES)[number];
+
+export const KIOSK_CAPTURE_MODES = ['solo_4', 'duo_2x4'] as const;
+export type KioskCaptureMode = (typeof KIOSK_CAPTURE_MODES)[number];
+
+export const SESSION_MODES = ['REMOTE_DUO', 'KIOSK_IN_PERSON'] as const;
+export type SessionMode = (typeof SESSION_MODES)[number];
+
+export const RESERVED_BUSINESS_SLUGS = [
+  'admin',
+  'api',
+  'gallery',
+  'business',
+  'kiosk',
+  'b',
+  'new',
+  'login',
+  'signup',
+  'booth',
+  'privacy',
+  'terms',
+  'studio-vault',
+] as const;
+
+export const BUSINESS_SLUG_RE = /^[a-z0-9][a-z0-9-]{2,31}$/;

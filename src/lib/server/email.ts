@@ -230,3 +230,85 @@ export async function sendHostThankYouEmail(opts: {
 
   return deliver({ to: opts.to, subject, html, text });
 }
+
+/**
+ * Business Account Passwordless Magic-Link Email (15-minute single-use token).
+ * Works with Resend in production and console fallback in zero-config local dev.
+ */
+export async function sendBusinessMagicLinkEmail(opts: {
+  to: string;
+  businessName: string;
+  slug: string;
+  token: string;
+  isSignup: boolean;
+  originHint?: string | null;
+}): Promise<EmailResult & { verifyUrl: string }> {
+  const appUrl = resolveAppUrl(opts.originHint);
+  const verifyUrl = `${appUrl}/api/business/verify?token=${encodeURIComponent(opts.token)}`;
+  const safeName = escapeHtml(opts.businessName);
+  const safeSlug = escapeHtml(opts.slug);
+
+  const subject = opts.isSignup
+    ? `Verify & open your Fun Shot kiosk (${opts.businessName})`
+    : `Your Fun Shot Business sign-in link (${opts.businessName})`;
+
+  const heading = opts.isSignup
+    ? `Welcome to Fun Shot Business, ${safeName}!`
+    : `Sign in to ${safeName}`;
+
+  const intro = opts.isSignup
+    ? `Your kiosk at <strong>/kiosk/${safeSlug}</strong> is active immediately. Click the button below to verify your email and open your business dashboard.`
+    : `Click the one-time magic link below to sign in to your <strong>${safeName}</strong> Fun Shot dashboard. This link expires in 15 minutes.`;
+
+  const html = `<!doctype html>
+<html>
+  <body style="margin:0;padding:32px 16px;background:#F8F9FA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#2B3033;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #E7ECEE;">
+      <tr>
+        <td style="padding:24px 32px;border-bottom:1px solid #E7ECEE;background:#F8F9FA;">
+          <span style="font-size:12px;font-weight:700;letter-spacing:0.32em;text-transform:uppercase;color:#2B3033;">FUN SHOT</span>
+          <span style="float:right;font-size:10px;letter-spacing:0.22em;text-transform:uppercase;color:#1F6E73;">Business Kiosk</span>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:36px 32px;">
+          <h1 style="margin:0 0 14px;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.3;font-weight:600;color:#2B3033;">
+            ${heading}
+          </h1>
+          <p style="margin:0 0 26px;font-size:14px;line-height:1.7;color:#555E63;">
+            ${intro}
+          </p>
+          <p style="margin:0 0 24px;">
+            <a href="${verifyUrl}" style="display:inline-block;background:#1F6E73;color:#FFFFFF;text-decoration:none;font-size:12px;font-weight:600;letter-spacing:0.18em;text-transform:uppercase;padding:14px 28px;">
+              Open Business Dashboard
+            </a>
+          </p>
+          <p style="margin:0;font-size:12px;line-height:1.65;color:#727B80;">
+            Or copy and paste this link (single-use, expires in 15 minutes):<br />
+            <a href="${verifyUrl}" style="color:#1F6E73;word-break:break-all;">${verifyUrl}</a>
+          </p>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:18px 32px;border-top:1px solid #E7ECEE;background:#F8F9FA;font-size:11px;color:#727B80;">
+          Fun Shot Business &amp; Kiosk Mode • If you didn't request this link, you can safely ignore this email.
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+
+  const text = [
+    opts.isSignup ? `Welcome to Fun Shot Business, ${opts.businessName}!` : `Sign in to ${opts.businessName}`,
+    '',
+    opts.isSignup
+      ? `Your kiosk at /kiosk/${opts.slug} is active immediately. Verify your email and open your dashboard:`
+      : `Use this single-use sign-in link (expires in 15 minutes):`,
+    verifyUrl,
+    '',
+    'Fun Shot Business & Kiosk Mode',
+  ].join('\n');
+
+  const res = await deliver({ to: opts.to, subject, html, text });
+  return { ...res, verifyUrl };
+}

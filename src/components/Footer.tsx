@@ -48,6 +48,11 @@ export function Footer() {
               </Link>
             </li>
             <li>
+              <Link href="/business/signup" className="transition hover:text-fiji">
+                Business Kiosk
+              </Link>
+            </li>
+            <li>
               <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="transition hover:text-fiji">
                 GitHub
               </a>

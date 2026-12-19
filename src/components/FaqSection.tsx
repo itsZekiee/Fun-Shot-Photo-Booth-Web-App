@@ -6,7 +6,7 @@ import { useState } from 'react';
 const FAQS = [
   {
     q: 'Do I need an account or have to pay?',
-    a: 'No. Fun Shot is 100% free and open source—there are no sign-ups, subscriptions, watermarks, or checkout forms. Open the booth and start shooting immediately.',
+    a: 'No. Fun Shot is 100% free and open source—there are no sign-ups, subscriptions, watermarks, or hidden fees. Open the booth and start shooting immediately.',
   },
   {
     q: 'Does my friend need to be online at the same time?',

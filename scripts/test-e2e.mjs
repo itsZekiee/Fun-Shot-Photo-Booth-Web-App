@@ -272,6 +272,170 @@ async function main() {
   assert(cron.status === 200 && typeof cron.data.expiredSessions === 'number', `Cleanup cron failed: ${cron.status}`);
   console.log('✓ Cleanup cron verified');
 
+  // 17. Business Mode: reserved slug blocked (409), instant ACTIVE signup, single-use magic link & session cookie
+  const reserved = await req('/api/business/signup', {
+    method: 'POST',
+    json: { name: 'Reserved Test', slug: 'admin', ownerEmail: 'reserved@example.com' },
+  });
+  assert(reserved.status === 409, `Expected 409 for reserved slug "admin", got ${reserved.status}`);
+
+  const bizSlug = `e2e-cafe-${Date.now().toString(36).slice(-6)}`;
+  const bizEmail = `${bizSlug}@example.com`;
+  const signup = await req('/api/business/signup', {
+    method: 'POST',
+    json: {
+      name: 'E2E Matcha Studio',
+      slug: bizSlug,
+      ownerEmail: bizEmail,
+      businessType: 'cafe',
+      websiteUrl: 'https://example.com',
+    },
+  });
+  assert(signup.status === 201, `Business signup failed: ${signup.status} ${JSON.stringify(signup.data)}`);
+  assert(signup.data.business?.status === 'ACTIVE', 'Business account MUST be ACTIVE immediately with no approval gate');
+  assert(typeof signup.data.devVerifyUrl === 'string' && signup.data.devVerifyUrl.includes('token='), 'Dev magic link URL expected in local dev');
+
+  const verifyUrlObj = new URL(signup.data.devVerifyUrl);
+  const verifyPath = `${verifyUrlObj.pathname}${verifyUrlObj.search}`;
+  const verify1 = await req(verifyPath, { headers: { Accept: 'application/json' } });
+  assert(verify1.status === 200 && verify1.data.ok === true, `Magic link verify failed: ${verify1.status} ${JSON.stringify(verify1.data)}`);
+  const setCookie = verify1.headers.get('set-cookie') || '';
+  const cookieMatch = setCookie.match(/fs_biz_session=([^;]+)/);
+  assert(cookieMatch && cookieMatch[1], 'fs_biz_session HttpOnly cookie must be issued on verify');
+  const bizCookie = `fs_biz_session=${cookieMatch[1]}`;
+
+  // Replay of single-use magic link must fail with 401
+  const verifyReplay = await req(verifyPath, { headers: { Accept: 'application/json' } });
+  assert(verifyReplay.status === 401, `Expected 401 on magic link replay, got ${verifyReplay.status}`);
+
+  // Login endpoint never enumerates emails (always 200)
+  const loginUnknown = await req('/api/business/login', { method: 'POST', json: { email: 'nonexistent@example.com' } });
+  assert(loginUnknown.status === 200 && loginUnknown.data.ok === true, 'Business login must return 200 even for unknown emails');
+  console.log(`✓ Business signup (ACTIVE immediately) & single-use magic link verified for /kiosk/${bizSlug}`);
+
+  // 18. Authenticated business profile update & scoped frame isolation from global /api/frames
+  const me1 = await req('/api/business/me', { headers: { Cookie: bizCookie } });
+  assert(me1.status === 200 && me1.data.business.slug === bizSlug, `GET /api/business/me failed: ${me1.status}`);
+  assert(me1.data.business.emailVerifiedAt, 'emailVerifiedAt should be set after verify');
+
+  const patchBiz = await req('/api/business/me', {
+    method: 'PATCH',
+    headers: { Cookie: bizCookie },
+    json: {
+      defaultHeaderText: 'MATCHA STUDIO',
+      defaultFooterText: 'Show strip for 10% off!',
+      printerWidthMm: 80,
+      ditherMode: 'floyd_steinberg',
+      thermalContrast: 1.15,
+      autoResetSec: 25,
+      kioskCaptureMode: 'solo_4',
+    },
+  });
+  assert(
+    patchBiz.status === 200 &&
+      patchBiz.data.business.printerWidthMm === 80 &&
+      patchBiz.data.business.kioskCaptureMode === 'solo_4',
+    `PATCH /api/business/me failed: ${patchBiz.status}`,
+  );
+
+  // Upload a business-scoped custom PNG frame
+  const bfPre = await req('/api/business/frames/presign', {
+    method: 'POST',
+    headers: { Cookie: bizCookie },
+    json: { name: 'Matcha Border', contentType: 'image/png', sizeBytes: TINY_PNG.length },
+  });
+  assert(bfPre.status === 200 && bfPre.data.key.startsWith('frames/business/'), `Business frame presign failed: ${bfPre.status}`);
+  const bfPut = await fetch(`${BASE}${bfPre.data.uploadUrl}`, {
+    method: bfPre.data.method,
+    headers: bfPre.data.headers,
+    body: TINY_PNG,
+  });
+  assert(bfPut.ok, `Business frame PUT failed: ${bfPut.status}`);
+
+  const bfCreate = await req('/api/business/frames', {
+    method: 'POST',
+    headers: { Cookie: bizCookie },
+    json: { name: 'Matcha Border', overlayStorageKey: bfPre.data.key, defaultBgColor: '#1F6E73' },
+  });
+  assert(bfCreate.status === 201 && bfCreate.data.frame?.slug, `Business frame create failed: ${bfCreate.status}`);
+  const scopedSlug = bfCreate.data.frame.slug;
+
+  // Verify global public /api/frames strictly excludes business-scoped frames
+  const globalFrames = await req('/api/frames');
+  assert(
+    globalFrames.status === 200 && !globalFrames.data.templates.some((t) => t.slug === scopedSlug),
+    'Business-scoped frame MUST NOT leak into global /api/frames',
+  );
+  console.log('✓ Business settings & scoped frame isolation from global catalog verified');
+
+  // 19. In-Person Kiosk (/kiosk/{slug}) session creation, solo_4 capture, completion, QR digital link & stats
+  const kioskCfg = await req(`/api/kiosk/${bizSlug}`);
+  assert(
+    kioskCfg.status === 200 &&
+      kioskCfg.data.kiosk.slug === bizSlug &&
+      kioskCfg.data.kiosk.frames.some((f) => f.slug === scopedSlug),
+    `GET /api/kiosk/${bizSlug} failed: ${kioskCfg.status}`,
+  );
+
+  const kCreated = await req(`/api/kiosk/${bizSlug}/sessions`, {
+    method: 'POST',
+    json: { frameTemplateId: scopedSlug },
+  });
+  assert(kCreated.status === 201 && kCreated.data.sessionId && kCreated.data.p1Token && kCreated.data.shareSlug, 'Kiosk session creation failed');
+  const { sessionId: kSessId, p1Token: kToken, shareSlug: kShareSlug } = kCreated.data;
+
+  for (const row of [1, 2, 3, 4]) {
+    await uploadSlot(`/api/sessions/${kSessId}/frames/presign`, `/api/sessions/${kSessId}/frames`, row, kToken);
+  }
+  const kComplete = await req(`/api/kiosk/${bizSlug}/sessions/${kSessId}/complete`, {
+    method: 'POST',
+    token: kToken,
+    json: { captureMode: 'solo_4' },
+  });
+  assert(kComplete.status === 200 && kComplete.data.status === 'COMPLETED', `Kiosk complete failed: ${kComplete.status}`);
+
+  // Guest scans QR code -> /api/b/{shareSlug} returns COMPLETED digital strip
+  const kDigital = await req(`/api/b/${kShareSlug}`);
+  assert(
+    kDigital.status === 200 && kDigital.data.status === 'COMPLETED' && kDigital.data.frames.length === 8,
+    `Kiosk digital QR view failed: ${kDigital.status} frames=${kDigital.data?.frames?.length}`,
+  );
+
+  // Thermal print analytics beacon updates business stats
+  const printBeacon = await req('/api/analytics', {
+    method: 'POST',
+    json: {
+      event: 'thermal_print_triggered',
+      widthMm: 80,
+      ditherMode: 'floyd_steinberg',
+      method: 'browser',
+      themeId: scopedSlug,
+      businessId: signup.data.business.id,
+      sessionId: kSessId,
+    },
+  });
+  assert(printBeacon.status === 200, 'Thermal print analytics beacon failed');
+
+  const meAfter = await req('/api/business/me', { headers: { Cookie: bizCookie } });
+  assert(
+    meAfter.status === 200 && meAfter.data.stats.totalStrips >= 1 && meAfter.data.stats.thermalPrints >= 1,
+    `Expected business stats >= 1 strip & thermal print, got ${JSON.stringify(meAfter.data.stats)}`,
+  );
+
+  // Clean up test kiosk session + scoped frame + logout revocation
+  const kDel = await req(`/api/b/${kShareSlug}`, { method: 'DELETE' });
+  assert(kDel.status === 200, 'Kiosk session delete failed');
+  const bfDel = await req(`/api/business/frames/${bfCreate.data.frame.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: bizCookie },
+  });
+  assert(bfDel.status === 200, 'Business frame delete failed');
+  const logoutRes = await req('/api/business/logout', { method: 'POST', headers: { Cookie: bizCookie } });
+  assert(logoutRes.status === 200, 'Business logout failed');
+  const meRevoked = await req('/api/business/me', { headers: { Cookie: bizCookie } });
+  assert(meRevoked.status === 401, `Expected 401 after logout, got ${meRevoked.status}`);
+  console.log('✓ In-person kiosk lifecycle, QR digital copy, thermal analytics & session logout verified');
+
   console.log('\nALL E2E CHECKS PASSED.');
 }
 

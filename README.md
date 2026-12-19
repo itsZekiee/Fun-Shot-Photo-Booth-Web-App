@@ -42,6 +42,19 @@ With no env vars, local dev runs on **embedded Postgres (PGlite → `.data/pglit
 | Automated Resend email templates + dev fallback | [`email.ts`](src/lib/server/email.ts), [`invite-email/route.ts`](src/app/api/sessions/%5Bid%5D/invite-email/route.ts) |
 | State machine + `403 Forbidden` invite gate + opt-in gallery rotation + permanent delete | [`booth.ts`](src/lib/server/booth.ts) |
 | Client-side PNG / JPG / MP4 (`ffmpeg.wasm` H.264 + AAC, COOP/COEP, single-thread mobile fallback) | [`export.ts`](src/lib/media/export.ts), [`ffmpeg.ts`](src/lib/media/ffmpeg.ts), [`next.config.mjs`](next.config.mjs) |
+| 58mm & 80mm thermal receipt rasterizer (Atkinson / Floyd-Steinberg / Threshold + ISO QR + OS print & WebUSB/BLE ESC/POS) | [`thermal.ts`](src/lib/media/thermal.ts), [`escpos.ts`](src/lib/media/escpos.ts), [`qrcode.ts`](src/lib/media/qrcode.ts), [`ThermalPrintModal.tsx`](src/components/ThermalPrintModal.tsx) |
+| Instant self-serve Business Accounts (magic-link auth), scoped venue frames & fullscreen In-Person Kiosk (`/kiosk/[slug]`) | [`business.ts`](src/lib/server/business.ts), [`BusinessDashboard.tsx`](src/components/BusinessDashboard.tsx), [`KioskBooth.tsx`](src/components/KioskBooth.tsx) |
+
+## Business Accounts, Kiosk Mode & Thermal Printing
+
+Fun Shot includes an optional, additive **Business & Kiosk Mode** (enabled by default; set `BUSINESS_MODE_ENABLED=false` to disable):
+
+1. **Instant Self-Serve Signup (`/business/signup`):** Venues (cafés, studios, events, pop-ups) create a kiosk slug immediately (`status = 'ACTIVE'`, no manual approval gate) and sign in via single-use 15-minute magic links (`/business/login` → `/api/business/verify`).
+2. **Business Dashboard (`/business`):** Upload a venue logo (`<= 2 MB`), configure default strip text/filters/fonts, upload kiosk-only custom PNG/WebP frames (isolated from `/`), set thermal printer defaults (`58mm` or `80mm`, Atkinson/Floyd-Steinberg/Threshold dithering, contrast bias, QR receipt toggle, auto-reset timer, `solo_4` or `duo_2x4` capture), run a **Test Print**, and track kiosk stats.
+3. **In-Person Kiosk (`/kiosk/[slug]`):** Fullscreen attract screen → single-device continuous capture (no email invite prompts) → instant 1-bit dithered thermal preview + color toggle, **Print Receipt** button, scannable QR code to `{APP_URL}/b/{shareSlug}` (fail-safe when a printer is offline), and automatic memory-clearing reset countdown.
+4. **Thermal Printer Compatibility:**
+   - **Universal OS Print (`window.print()`):** Works on macOS, Windows, ChromeOS, iPadOS, and Safari using dynamic `@page { size: 58mm auto; }` / `80mm auto` rules.
+   - **Direct Silent ESC/POS (`GS v 0`):** On Chrome/Edge, progressively enables direct WebUSB and Web Bluetooth receipt printing without a system dialog.
 
 ## License
 MIT — created by codewithzeke.

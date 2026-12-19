@@ -8,11 +8,26 @@ export const ANALYTICS_EVENTS = [
   'strip_exported',
   'feedback_submitted',
   'gallery_opted_in',
+  'kiosk_session_created',
+  'kiosk_session_completed',
+  'thermal_print_triggered',
 ] as const;
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[number];
 
-const ALLOWED_META_KEYS = new Set(['themeId', 'filterPreset', 'format', 'hasSong', 'rating', 'provider']);
+const ALLOWED_META_KEYS = new Set([
+  'themeId',
+  'filterPreset',
+  'format',
+  'hasSong',
+  'rating',
+  'provider',
+  'businessId',
+  'widthMm',
+  'ditherMode',
+  'method',
+  'captureMode',
+]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**

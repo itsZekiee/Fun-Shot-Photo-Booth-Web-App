@@ -120,3 +120,50 @@ CREATE INDEX IF NOT EXISTS idx_booth_sessions_expires_at ON booth_sessions (expi
 CREATE INDEX IF NOT EXISTS idx_gallery_created_at ON public_gallery_items (created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_frame_templates_active_sort ON frame_templates (is_active, sort_order ASC, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_analytics_events_name_created ON analytics_events (event_name, created_at DESC);
+
+-- Business accounts (instant self-serve, magic-link auth) & In-Person Kiosk mode
+CREATE TABLE IF NOT EXISTS businesses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug VARCHAR(32) UNIQUE NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  owner_email VARCHAR(255) UNIQUE NOT NULL,
+  business_type VARCHAR(40) NOT NULL DEFAULT 'cafe',
+  website_url TEXT NULL,
+  status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'SUSPENDED')),
+  logo_url TEXT NULL,
+  default_frame_template_id VARCHAR(64) NOT NULL DEFAULT 'torn_paper_bw',
+  default_filter_preset VARCHAR(40) NOT NULL DEFAULT 'natural',
+  default_header_text VARCHAR(80) NOT NULL DEFAULT 'FUN SHOT',
+  default_footer_text VARCHAR(80) NOT NULL DEFAULT '',
+  default_font_family VARCHAR(64) NOT NULL DEFAULT 'Playfair Display',
+  printer_width_mm INT NOT NULL DEFAULT 58 CHECK (printer_width_mm IN (58, 80)),
+  dither_mode VARCHAR(24) NOT NULL DEFAULT 'atkinson' CHECK (dither_mode IN ('atkinson', 'floyd_steinberg', 'threshold')),
+  thermal_contrast NUMERIC(4,2) NOT NULL DEFAULT 1.00,
+  show_qr_on_receipt BOOLEAN NOT NULL DEFAULT TRUE,
+  auto_reset_sec INT NOT NULL DEFAULT 30 CHECK (auto_reset_sec BETWEEN 10 AND 120),
+  kiosk_capture_mode VARCHAR(16) NOT NULL DEFAULT 'duo_2x4' CHECK (kiosk_capture_mode IN ('solo_4', 'duo_2x4')),
+  email_verified_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS business_auth_tokens (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  business_id UUID NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  token_hash VARCHAR(128) UNIQUE NOT NULL,
+  purpose VARCHAR(16) NOT NULL CHECK (purpose IN ('MAGIC_LINK', 'SESSION')),
+  expires_at TIMESTAMP NOT NULL,
+  consumed_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS default_font_family VARCHAR(64) NOT NULL DEFAULT 'Playfair Display';
+ALTER TABLE frame_templates ADD COLUMN IF NOT EXISTS business_id UUID NULL REFERENCES businesses(id) ON DELETE CASCADE;
+ALTER TABLE booth_sessions ADD COLUMN IF NOT EXISTS business_id UUID NULL REFERENCES businesses(id) ON DELETE SET NULL;
+ALTER TABLE booth_sessions ADD COLUMN IF NOT EXISTS mode VARCHAR(24) NOT NULL DEFAULT 'REMOTE_DUO';
+
+CREATE INDEX IF NOT EXISTS idx_businesses_status ON businesses (status);
+CREATE INDEX IF NOT EXISTS idx_business_auth_tokens_expires ON business_auth_tokens (expires_at);
+CREATE INDEX IF NOT EXISTS idx_business_auth_tokens_business ON business_auth_tokens (business_id);
+CREATE INDEX IF NOT EXISTS idx_frame_templates_business ON frame_templates (business_id, is_active, sort_order ASC);
+CREATE INDEX IF NOT EXISTS idx_booth_sessions_business_created ON booth_sessions (business_id, created_at DESC);

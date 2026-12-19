@@ -5,12 +5,13 @@ import { decodeUrl, playSnippet } from '@/lib/client/audio';
 import { columnUrls, type SessionView, type Track } from '@/lib/client/types';
 import { useImages, useSingleImage } from '@/lib/client/useImages';
 import { getLayoutManifest } from '@/lib/frames/geometry';
-import { loadThemeFonts, type StripState } from '@/lib/frames/render';
+import { loadThemeFonts, renderStrip, type StripState } from '@/lib/frames/render';
 import { getTheme } from '@/lib/frames/themes';
 import { FILTER_LABELS } from '@/lib/ids';
 import { downloadBlob, exportComposite, exportJpg, exportMp4, exportPng, type ExportFormat } from '@/lib/media/export';
 import { FeedbackModal } from './FeedbackModal';
 import { StripCanvas } from './StripCanvas';
+import { ThermalPrintModal } from './ThermalPrintModal';
 
 interface Props {
   slug: string;
@@ -44,6 +45,7 @@ export function ExportStudio({ slug, session, onDeleted }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackDone, setFeedbackDone] = useState(false);
+  const [thermalOpen, setThermalOpen] = useState(false);
   const prompted = useRef(false);
 
   const manifest = getLayoutManifest(session.frameTemplateId);
@@ -260,6 +262,14 @@ export function ExportStudio({ slug, session, onDeleted }: Props) {
               <button type="button" className="pop-btn col-span-2 min-h-[48px] sm:col-span-1 sm:px-7" disabled={!!busy || !ready} onClick={() => run('mp4')}>
                 {busy === 'mp4' ? 'Encoding…' : song ? 'MP4 + song' : 'MP4'}
               </button>
+              <button
+                type="button"
+                className="ghost-btn col-span-2 min-h-[48px] sm:col-span-1 sm:px-6"
+                disabled={!!busy || !ready}
+                onClick={() => setThermalOpen(true)}
+              >
+                Print Receipt (58/80mm)
+              </button>
             </div>
             {progress && (
               <div className="mt-4" aria-live="polite">
@@ -311,6 +321,36 @@ export function ExportStudio({ slug, session, onDeleted }: Props) {
         buildComposite={async () => {
           await loadThemeFonts(session.frameTemplateId, fontFamily);
           return exportComposite(state);
+        }}
+      />
+      <ThermalPrintModal
+        open={thermalOpen}
+        onClose={() => setThermalOpen(false)}
+        buildSourceCanvas={async () => {
+          await loadThemeFonts(session.frameTemplateId, fontFamily);
+          const canvas = document.createElement('canvas');
+          renderStrip(canvas, state, 1);
+          return canvas;
+        }}
+        footer={{
+          shopName: header || 'FUN SHOT',
+          dateText: date.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
+          promoMessage: footer || null,
+          qrUrl: typeof window !== 'undefined' ? `${window.location.origin}/b/${slug}` : null,
+        }}
+        onPrinted={({ widthMm, ditherMode, method }) => {
+          void fetch('/api/analytics', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              event: 'thermal_print_triggered',
+              widthMm,
+              ditherMode,
+              method,
+              themeId: session.frameTemplateId,
+            }),
+            keepalive: true,
+          }).catch(() => {});
         }}
       />
     </div>
