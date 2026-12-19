@@ -3,11 +3,11 @@
 @tailwind utilities;
 
 :root {
-  --cream: #fffdf8;
-  --blush: #ffe9e1;
-  --hairline: #e8e0d5;
-  --ink: #14121a;
-  --pop: #ff2e63;
+  --cream: #ffffff;
+  --blush: #f8f9fa;
+  --hairline: #e7ecee;
+  --ink: #2b3033;
+  --pop: #1f6e73;
 }
 
 html {
@@ -15,7 +15,7 @@ html {
 }
 
 body {
-  background: var(--cream);
+  background: #ffffff;
   color: var(--ink);
   font-family: var(--font-jakarta), var(--font-inter), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -23,68 +23,44 @@ body {
 }
 
 ::selection {
-  background: var(--ink);
+  background: #1f6e73;
   color: #fff;
 }
 
 @layer components {
   .pill-btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-ink px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.18em] text-white shadow-pill transition duration-200 hover:-translate-y-0.5 hover:bg-black active:translate-y-0 disabled:pointer-events-none disabled:opacity-45;
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-ink px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition duration-200 hover:bg-fiji disabled:pointer-events-none disabled:opacity-45;
   }
   .pop-btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-pop px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.18em] text-white shadow-[0_12px_28px_-10px_rgba(255,59,107,0.55)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#ff2459] active:translate-y-0 disabled:pointer-events-none disabled:opacity-45;
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-fiji px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-white transition duration-200 hover:bg-[#17585c] disabled:pointer-events-none disabled:opacity-45;
   }
   .ghost-btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-ink/25 bg-white px-6 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-ink transition duration-200 hover:border-ink hover:bg-cream active:scale-95 disabled:pointer-events-none disabled:opacity-45;
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-ink/25 bg-white px-6 py-3 text-[11px] font-medium uppercase tracking-[0.2em] text-ink transition duration-200 hover:border-fiji hover:text-fiji disabled:pointer-events-none disabled:opacity-45;
+  }
+  .fiji-btn {
+    @apply inline-flex items-center justify-center gap-2 border border-ink bg-ink px-8 py-3.5 text-[11px] font-medium uppercase tracking-[0.24em] text-white transition duration-200 hover:border-fiji hover:bg-fiji;
+  }
+  .fiji-outline-btn {
+    @apply inline-flex items-center justify-center gap-2 border border-ink/30 bg-transparent px-8 py-3.5 text-[11px] font-medium uppercase tracking-[0.24em] text-ink transition duration-200 hover:border-ink hover:bg-ink hover:text-white;
+  }
+  .fiji-white-btn {
+    @apply inline-flex items-center justify-center gap-2 border border-white/80 bg-white/10 px-8 py-3.5 text-[11px] font-medium uppercase tracking-[0.24em] text-white backdrop-blur-[2px] transition duration-200 hover:bg-white hover:text-ink;
   }
   .chip {
-    @apply cursor-pointer rounded-full border border-hairline bg-white px-3.5 py-2 text-xs font-medium text-ink transition hover:border-ink/45;
+    @apply cursor-pointer rounded-full border border-hairline bg-white px-3.5 py-2 text-xs font-medium text-ink transition hover:border-fiji/50;
   }
   .chip[data-on='true'] {
-    @apply border-ink bg-ink text-white;
+    @apply border-fiji bg-fiji text-white;
   }
   .eyebrow {
-    @apply font-mono text-[11px] uppercase tracking-[0.26em] text-ink/55;
+    @apply font-sans text-[10px] font-medium uppercase tracking-[0.32em] text-taupe;
   }
   .field {
-    @apply w-full rounded-xl border border-hairline bg-white px-3.5 py-2.5 text-base outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10 sm:text-sm;
+    @apply w-full rounded-none border border-hairline bg-white px-3.5 py-2.5 text-base outline-none transition focus:border-fiji sm:text-sm;
   }
   .panel {
-    @apply rounded-3xl border border-hairline bg-white p-5 shadow-card sm:p-6;
+    @apply rounded-2xl border border-hairline bg-white p-5 shadow-card sm:p-6;
   }
-  .editorial-btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-pop px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.18em] text-white shadow-glow transition duration-200 hover:-translate-y-0.5 hover:bg-[#e82256] active:translate-y-0;
-  }
-  .editorial-outline-btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-ink/25 bg-white px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.18em] text-ink transition duration-200 hover:-translate-y-0.5 hover:border-ink hover:bg-ink hover:text-white active:translate-y-0;
-  }
-  .polaroid {
-    @apply relative bg-white p-2.5 pb-6 shadow-polaroid ring-1 ring-ink/[0.07] transition duration-300;
-  }
-  .washi-tape {
-    @apply pointer-events-none absolute -top-3 left-1/2 z-30 h-5 w-16 -translate-x-1/2 -rotate-2 shadow-[0_2px_4px_rgba(18,16,24,0.18)] backdrop-blur-[1px];
-    clip-path: polygon(2% 8%, 97% 0%, 100% 42%, 98% 95%, 3% 100%, 0% 56%);
-  }
-  .tape-coral {
-    background: rgba(255, 46, 99, 0.72);
-  }
-  .tape-gold {
-    background: rgba(255, 183, 3, 0.78);
-  }
-  .tape-cobalt {
-    background: rgba(59, 130, 246, 0.72);
-  }
-  .tape-teal {
-    background: rgba(20, 184, 166, 0.74);
-  }
-  .tape-cream {
-    background: rgba(235, 221, 198, 0.88);
-  }
-}
-
-.studio-grain {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 0);
-  background-size: 22px 22px;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -92,14 +68,6 @@ body {
 }
 .no-scrollbar {
   scrollbar-width: none;
-}
-
-@keyframes floaty {
-  0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); }
-  50% { transform: translateY(-8px) rotate(var(--r, 0deg)); }
-}
-.floaty {
-  animation: floaty 7s ease-in-out infinite;
 }
 
 @keyframes flash {
@@ -120,6 +88,6 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .floaty, .count-pop { animation: none; }
+  .count-pop { animation: none; }
   html { scroll-behavior: auto; }
 }

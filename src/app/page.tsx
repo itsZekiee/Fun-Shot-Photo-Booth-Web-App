@@ -1,7 +1,7 @@
 import { Hero } from '@/components/Hero';
-import { TrustStrip } from '@/components/TrustStrip';
-import { FrameStudioShowcase } from '@/components/FrameStudioShowcase';
 import { HowItWorks } from '@/components/HowItWorks';
+import { StudioOverviewMosaic } from '@/components/StudioOverviewMosaic';
+import { FrameStudioShowcase } from '@/components/FrameStudioShowcase';
 import { FeatureHighlights } from '@/components/FeatureHighlights';
 import { CommunityGallery } from '@/components/CommunityGallery';
 import { FaqSection } from '@/components/FaqSection';
@@ -23,9 +23,9 @@ export default async function Home() {
   return (
     <>
       <Hero />
-      <TrustStrip />
-      <FrameStudioShowcase dynamicTemplates={dynamicTemplates} />
       <HowItWorks />
+      <StudioOverviewMosaic />
+      <FrameStudioShowcase dynamicTemplates={dynamicTemplates} />
       <FeatureHighlights />
       <CommunityGallery items={items} cap={galleryCap()} />
       <FaqSection />

@@ -34,41 +34,20 @@ export function FaqSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <section id="faq" className="scroll-mt-20 bg-cream py-20 md:py-28">
-      <div className="mx-auto grid max-w-7xl gap-12 px-5 md:grid-cols-[0.82fr_1.18fr] md:gap-16 md:px-10">
-        <div className="md:sticky md:top-28 md:self-start">
-          <span className="inline-flex items-center rounded-full bg-[#FFE4EC] px-3.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#D91656]">
-            Common Questions · FAQ
-          </span>
-          <h2 className="mt-4 font-display text-3xl font-semibold leading-[1.06] text-ink sm:text-4xl md:text-5xl">
-            Good to know before you <em className="font-normal text-pop">shoot</em>
+    <section id="faq" className="scroll-mt-20 bg-white py-20 md:py-28">
+      <div className="mx-auto max-w-4xl px-5 md:px-10">
+        <div className="text-center">
+          <p className="eyebrow">Common Questions</p>
+          <h2 className="mt-2.5 font-sans text-lg font-normal uppercase tracking-[0.28em] text-ink sm:text-xl">
+            Frequently Asked
           </h2>
-          <p className="mt-2 font-script text-2xl text-[#0F766E]">
-            privacy, duo links &amp; exports
-          </p>
-          <p className="mt-3 max-w-sm text-sm leading-relaxed text-ink/70">
-            Quick answers on camera privacy, async duo invites, custom PNG overlays, and browser-based exports.
-          </p>
-          <div className="mt-7 flex flex-wrap items-center gap-3">
-            <Link href="/booth" className="editorial-btn px-7 py-3.5">
-              Start Booth →
-            </Link>
-            <Link href="/privacy" className="editorial-outline-btn px-6 py-3.5">
-              Privacy Policy
-            </Link>
-          </div>
         </div>
 
-        <dl className="space-y-3">
+        <dl className="mt-12 divide-y divide-hairline border-y border-hairline">
           {FAQS.map((item, idx) => {
             const isOpen = openIndex === idx;
             return (
-              <div
-                key={item.q}
-                className={`rounded-2xl border bg-white px-5 py-4 transition sm:px-6 sm:py-5 ${
-                  isOpen ? 'border-pop/45 shadow-card' : 'border-hairline hover:border-ink/25'
-                }`}
-              >
+              <div key={item.q} className="py-5">
                 <dt>
                   <button
                     type="button"
@@ -76,15 +55,13 @@ export function FaqSection() {
                     onClick={() => setOpenIndex(isOpen ? null : idx)}
                     className="group flex w-full items-center justify-between gap-6 text-left"
                   >
-                    <span className="text-base font-semibold text-ink transition group-hover:text-pop sm:text-lg">
+                    <span className="text-sm font-medium tracking-[0.02em] text-ink transition group-hover:text-fiji sm:text-[15px]">
                       {item.q}
                     </span>
                     <span
                       aria-hidden
-                      className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border text-base font-medium transition duration-200 ${
-                        isOpen
-                          ? 'rotate-45 border-pop bg-pop text-white'
-                          : 'border-hairline bg-cream text-ink group-hover:border-pop group-hover:text-pop'
+                      className={`text-lg font-light text-taupe transition duration-200 group-hover:text-fiji ${
+                        isOpen ? 'rotate-45 text-fiji' : ''
                       }`}
                     >
                       +
@@ -92,7 +69,7 @@ export function FaqSection() {
                   </button>
                 </dt>
                 {isOpen && (
-                  <dd className="mt-3.5 max-w-2xl pr-8 text-sm leading-relaxed text-ink/70">
+                  <dd className="mt-3.5 max-w-2xl pr-8 text-xs leading-[1.9] text-taupe sm:text-[13px]">
                     {item.a}
                   </dd>
                 )}
@@ -100,6 +77,15 @@ export function FaqSection() {
             );
           })}
         </dl>
+
+        <div className="mt-10 text-center">
+          <Link
+            href="/privacy"
+            className="font-sans text-[10px] uppercase tracking-[0.26em] text-taupe underline decoration-hairline underline-offset-4 transition hover:text-fiji hover:decoration-fiji"
+          >
+            Read our Privacy Policy →
+          </Link>
+        </div>
       </div>
     </section>
   );
