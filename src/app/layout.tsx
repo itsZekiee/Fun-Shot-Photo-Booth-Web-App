@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import {
+  Caveat,
   Courier_Prime,
   Inter,
   Montserrat,
@@ -22,6 +23,7 @@ const courierPrime = Courier_Prime({ subsets: ['latin'], weight: ['400', '700'],
 const poppins = Poppins({ subsets: ['latin'], weight: ['400', '600', '800'], variable: '--font-poppins', display: 'swap' });
 const spaceMono = Space_Mono({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-space-mono', display: 'swap' });
 const pacifico = Pacifico({ subsets: ['latin'], weight: ['400'], variable: '--font-pacifico', display: 'swap' });
+const caveat = Caveat({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-caveat', display: 'swap' });
 
 const fontVars = [
   jakarta.variable,
@@ -32,6 +34,7 @@ const fontVars = [
   poppins.variable,
   spaceMono.variable,
   pacifico.variable,
+  caveat.variable,
 ].join(' ');
 
 const siteOrigin = resolveServerOrigin();

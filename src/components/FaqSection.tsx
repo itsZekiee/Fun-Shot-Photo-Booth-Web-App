@@ -34,21 +34,24 @@ export function FaqSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <section id="faq" className="scroll-mt-20 border-y border-hairline bg-white py-20 md:py-24">
-      <div className="mx-auto grid max-w-7xl gap-12 px-5 md:grid-cols-[0.85fr_1.15fr] md:gap-16 md:px-10">
+    <section id="faq" className="scroll-mt-20 border-b border-hairline bg-white py-20 md:py-28">
+      <div className="mx-auto grid max-w-7xl gap-12 px-5 md:grid-cols-[0.82fr_1.18fr] md:gap-16 md:px-10">
         <div className="md:sticky md:top-28 md:self-start">
           <p className="eyebrow">common questions · faq</p>
           <h2 className="mt-3 font-display text-3xl font-semibold leading-[1.06] sm:text-4xl md:text-5xl">
-            Good to know before you <em className="font-normal">shoot</em>
+            Good to know before you <em className="font-normal text-espresso">shoot</em>
           </h2>
-          <p className="mt-4 max-w-sm text-sm leading-relaxed text-ink/65">
+          <p className="mt-2 font-script text-xl text-taupe">
+            privacy, duo links &amp; exports
+          </p>
+          <p className="mt-3 max-w-sm text-sm leading-relaxed text-ink/65">
             Quick answers on camera privacy, async duo invites, custom PNG overlays, and browser-based exports.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
-            <Link href="/booth" className="pill-btn px-7 py-3.5">
+            <Link href="/booth" className="editorial-btn px-7 py-3.5">
               Start Booth →
             </Link>
-            <Link href="/privacy" className="ghost-btn px-5 py-3">
+            <Link href="/privacy" className="editorial-outline-btn px-6 py-3.5">
               Privacy Policy
             </Link>
           </div>
@@ -66,13 +69,13 @@ export function FaqSection() {
                     onClick={() => setOpenIndex(isOpen ? null : idx)}
                     className="group flex w-full items-center justify-between gap-6 text-left"
                   >
-                    <span className="text-base font-semibold text-ink transition group-hover:text-pop sm:text-lg">
+                    <span className="text-base font-semibold text-ink transition group-hover:text-taupe sm:text-lg">
                       {item.q}
                     </span>
                     <span
                       aria-hidden
-                      className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border border-hairline bg-cream text-base text-ink transition duration-200 group-hover:border-ink ${
-                        isOpen ? 'rotate-45 bg-ink text-white' : ''
+                      className={`grid h-8 w-8 shrink-0 place-items-center border border-hairline bg-cream text-base text-ink transition duration-200 group-hover:border-ink ${
+                        isOpen ? 'rotate-45 border-ink bg-ink text-cream' : ''
                       }`}
                     >
                       +

@@ -2,63 +2,99 @@ import Link from 'next/link';
 import { BUILTIN_THEME_LIST } from '@/lib/frames/themes';
 import type { GalleryItem } from '@/lib/server/booth';
 import { SampleStrip } from './StripCanvas';
+import { TornPaperEdge } from './TornPaperEdge';
+
+const ROTATION_CLASSES = [
+  '-rotate-[2.5deg]',
+  'rotate-[1.8deg]',
+  '-rotate-[1.2deg]',
+  'rotate-[2.2deg]',
+  '-rotate-[1.8deg]',
+  'rotate-[1.4deg]',
+];
 
 export function CommunityGallery({ items, cap }: { items: GalleryItem[]; cap: number }) {
   const slots = Array.from({ length: cap }, (_, i) => items[i] ?? null);
   const real = items.length;
+
   return (
-    <section id="gallery" className="mx-auto max-w-7xl scroll-mt-20 px-5 py-24 md:px-10">
-      <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
-        <div>
-          <p className="eyebrow">curated community gallery</p>
-          <h2 className="mt-3 font-display text-4xl font-semibold md:text-5xl">Captured Together</h2>
-          <p className="mt-3 max-w-md text-sm leading-relaxed text-ink/65">
+    <section id="gallery" className="relative scroll-mt-20 bg-stone">
+      {/* Torn paper transition from white FeatureHighlights into warm stone Polaroid wall */}
+      <TornPaperEdge fill="#FFFFFF" flip />
+
+      <div className="mx-auto max-w-7xl px-5 pt-14 pb-20 md:px-10 md:pt-20 md:pb-28">
+        {/* Centered quiet-editorial header inspired by References #1 & #2 */}
+        <div className="mx-auto max-w-xl text-center">
+          <p className="font-script text-2xl text-taupe sm:text-3xl">click to explore</p>
+          <h2 className="mt-1 font-display text-4xl font-semibold text-ink sm:text-5xl">
+            Captured <em className="font-normal text-espresso">Together</em>
+          </h2>
+          <p className="mx-auto mt-3.5 max-w-md text-sm leading-relaxed text-ink/65">
             Completed dual-column strips shared by friends who explicitly opted in after their session.
-            {real === 0 && ' The previews below are sample strips until the first duo opts in.'}
+            {real === 0 && ' The Polaroids below are studio samples until the first duo opts in.'}
           </p>
         </div>
-        <Link href="/gallery" className="ghost-btn shrink-0 px-7 py-3.5">
-          View Community Gallery →
-        </Link>
-      </div>
 
-      <ul className="mt-14 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
-        {slots.map((item, i) => (
-          <li key={item?.id ?? `ph-${i}`} className="group">
-            <div className="grid place-items-center rounded-3xl border border-hairline bg-white px-8 py-10 shadow-card transition duration-300 group-hover:-translate-y-1 group-hover:border-ink/30">
-              <div
-                className="w-[170px] overflow-hidden rounded-[4px] border border-hairline shadow-soft transition duration-300 group-hover:rotate-0 sm:w-[190px]"
-                style={{ transform: `rotate(${i % 2 ? 2 : -2}deg)` }}
-              >
-                {item ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={item.url}
-                    alt={`Community photo strip${item.displayName ? ` by ${item.displayName}` : ''}`}
-                    crossOrigin="anonymous"
-                    loading="lazy"
-                    className="block h-auto w-full object-contain"
+        {/* Washi-taped Polaroid wall inspired by Reference #1 */}
+        <ul className="mt-14 grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+          {slots.map((item, i) => {
+            const sampleTheme = BUILTIN_THEME_LIST[i % BUILTIN_THEME_LIST.length];
+            const rotClass = ROTATION_CLASSES[i % ROTATION_CLASSES.length];
+            return (
+              <li key={item?.id ?? `ph-${i}`} className="group flex justify-center">
+                <Link
+                  href={item ? '/gallery' : `/booth?frame=${sampleTheme.id}`}
+                  className={`polaroid block w-full max-w-[270px] p-3.5 pb-6 ${rotClass} hover:z-20 hover:rotate-0 hover:-translate-y-2 hover:shadow-elevated`}
+                >
+                  <span
+                    aria-hidden
+                    className={`washi-tape ${i % 2 === 0 ? '-rotate-2' : 'rotate-2'}`}
                   />
-                ) : (
-                  <SampleStrip themeId={BUILTIN_THEME_LIST[i % BUILTIN_THEME_LIST.length].id} scale={0.2} />
-                )}
-              </div>
-            </div>
-            <p className="mt-3.5 text-center font-mono text-[11px] uppercase tracking-[0.18em] text-ink/55">
-              {item ? (item.displayName ? `@${item.displayName.replace(/^@/, '')}` : 'a funshot duo') : 'sample · yours could be here'}
-            </p>
-          </li>
-        ))}
-      </ul>
+                  <div className="grid place-items-center bg-cream px-5 py-6">
+                    <div className="w-[156px] overflow-hidden shadow-card transition duration-300 group-hover:scale-[1.02] sm:w-[170px]">
+                      {item ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={item.url}
+                          alt={`Community photo strip${item.displayName ? ` by ${item.displayName}` : ''}`}
+                          crossOrigin="anonymous"
+                          loading="lazy"
+                          className="block h-auto w-full object-contain"
+                        />
+                      ) : (
+                        <SampleStrip themeId={sampleTheme.id} scale={0.2} />
+                      )}
+                    </div>
+                  </div>
+                  <div className="mt-4 text-center">
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-ink/80">
+                      {item
+                        ? item.displayName
+                          ? `@${item.displayName.replace(/^@/, '')}`
+                          : 'A FUNSHOT DUO'
+                        : sampleTheme.name}
+                    </p>
+                    <p className="mt-1 font-script text-base text-taupe">
+                      {item ? 'shared with love' : 'sample · try this frame'}
+                    </p>
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
 
-      <div className="mt-12 text-center">
-        <Link
-          href="/gallery"
-          className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.2em] text-ink underline underline-offset-8 transition hover:text-pop"
-        >
-          Browse all user strips in the Community Gallery →
-        </Link>
+        {/* Minimal framed gallery CTA inspired by References #4 & #6 */}
+        <div className="mt-16 text-center">
+          <Link href="/gallery" className="editorial-outline-btn bg-cream/60 px-9 py-4">
+            View Community Gallery
+            <span aria-hidden>→</span>
+          </Link>
+        </div>
       </div>
+
+      {/* Torn paper transition into crisp white FAQ section */}
+      <TornPaperEdge fill="#FFFFFF" />
     </section>
   );
 }

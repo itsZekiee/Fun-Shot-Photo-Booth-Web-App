@@ -52,6 +52,19 @@ body {
   .panel {
     @apply rounded-3xl border border-hairline bg-white p-5 shadow-card sm:p-6;
   }
+  .editorial-btn {
+    @apply inline-flex items-center justify-center gap-2 border border-ink bg-ink px-7 py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-cream transition duration-200 hover:-translate-y-0.5 hover:bg-espresso active:translate-y-0;
+  }
+  .editorial-outline-btn {
+    @apply inline-flex items-center justify-center gap-2 border border-ink/35 bg-transparent px-7 py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-ink transition duration-200 hover:border-ink hover:bg-ink hover:text-cream active:scale-[0.99];
+  }
+  .polaroid {
+    @apply relative bg-white p-2.5 pb-6 shadow-polaroid ring-1 ring-ink/[0.06] transition duration-300;
+  }
+  .washi-tape {
+    @apply pointer-events-none absolute -top-3 left-1/2 z-30 h-5 w-16 -translate-x-1/2 -rotate-2 bg-[#DFD4C0]/85 shadow-[0_1px_2px_rgba(44,38,33,0.14)] backdrop-blur-[1px];
+    clip-path: polygon(2% 8%, 97% 0%, 100% 42%, 98% 95%, 3% 100%, 0% 56%);
+  }
 }
 
 .no-scrollbar::-webkit-scrollbar {

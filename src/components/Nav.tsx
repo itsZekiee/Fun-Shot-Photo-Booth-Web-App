@@ -54,7 +54,7 @@ export function Nav() {
           <li>
             <Link
               href="/booth"
-              className="rounded-full bg-ink px-4 py-2 text-white shadow-card transition hover:bg-black"
+              className="border border-ink bg-ink px-5 py-2.5 text-cream transition hover:bg-espresso"
             >
               Start Booth →
             </Link>

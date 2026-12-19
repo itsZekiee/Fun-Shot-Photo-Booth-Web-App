@@ -3,91 +3,109 @@ import { GITHUB_URL } from './Nav';
 
 export function Footer() {
   return (
-    <footer className="mt-24 border-t border-hairline bg-white">
-      <div className="mx-auto max-w-7xl px-5 py-16 md:px-10">
-        <div className="grid gap-10 md:grid-cols-3">
-          <div>
-            <Link href="/" className="inline-flex items-center" aria-label="Fun Shot home">
+    <footer className="border-t border-espresso bg-espresso text-cream/85">
+      <div className="mx-auto max-w-7xl px-5 py-16 md:px-10 md:py-20">
+        {/* 3-column centered editorial layout with vertical hairline dividers inspired by Reference #1 */}
+        <div className="grid gap-12 md:grid-cols-3 md:gap-0 md:divide-x md:divide-cream/15">
+          {/* Column 1: Explore */}
+          <div className="text-center md:px-8">
+            <p className="font-script text-2xl text-cream">where to next?</p>
+            <ul className="mt-5 space-y-2.5 font-mono text-[10px] uppercase tracking-[0.22em] text-cream/75">
+              <li>
+                <Link href="/booth" className="transition hover:text-white">
+                  Start Booth
+                </Link>
+              </li>
+              <li>
+                <Link href="/#frame-studio" className="transition hover:text-white">
+                  Frame Studio
+                </Link>
+              </li>
+              <li>
+                <Link href="/#how" className="transition hover:text-white">
+                  How It Works
+                </Link>
+              </li>
+              <li>
+                <Link href="/#features" className="transition hover:text-white">
+                  Studio Toolkit
+                </Link>
+              </li>
+              <li>
+                <Link href="/gallery" className="transition hover:text-white">
+                  Community Gallery
+                </Link>
+              </li>
+              <li>
+                <Link href="/#faq" className="transition hover:text-white">
+                  FAQ
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Column 2: Brand Centerpiece */}
+          <div className="flex flex-col items-center justify-center text-center md:px-8">
+            <Link
+              href="/"
+              className="inline-flex items-center bg-cream px-4 py-2 shadow-card transition hover:opacity-95"
+              aria-label="Fun Shot home"
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/logo.png"
                 alt="Fun Shot — Frame Your Moments"
                 width={600}
                 height={143}
-                className="h-10 w-auto"
+                className="h-9 w-auto"
               />
             </Link>
-            <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink/65">
+            <p className="mt-5 max-w-xs text-xs leading-relaxed text-cream/70">
               A free, open-source dual-column photobooth for friends and long-distance duos. No accounts, no subscriptions, no fees.
             </p>
+            <div className="mt-5 flex items-center gap-4 font-mono text-[10px] uppercase tracking-[0.2em] text-cream/75">
+              <a
+                href={GITHUB_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="border-b border-cream/35 pb-0.5 transition hover:border-white hover:text-white"
+              >
+                GitHub
+              </a>
+              <span aria-hidden className="text-cream/25">•</span>
+              <Link href="/privacy" className="border-b border-cream/35 pb-0.5 transition hover:border-white hover:text-white">
+                Privacy
+              </Link>
+              <span aria-hidden className="text-cream/25">•</span>
+              <Link href="/terms" className="border-b border-cream/35 pb-0.5 transition hover:border-white hover:text-white">
+                Terms
+              </Link>
+            </div>
           </div>
-          <div>
-            <p className="eyebrow">Explore</p>
-            <ul className="mt-4 space-y-2.5 text-sm text-ink/75">
-              <li>
-                <Link href="/booth" className="transition hover:text-ink">
-                  Start Booth
-                </Link>
-              </li>
-              <li>
-                <Link href="/#frame-studio" className="transition hover:text-ink">
-                  Frame Studio &amp; Custom Upload
-                </Link>
-              </li>
-              <li>
-                <Link href="/#how" className="transition hover:text-ink">
-                  How It Works
-                </Link>
-              </li>
-              <li>
-                <Link href="/#features" className="transition hover:text-ink">
-                  Studio Features
-                </Link>
-              </li>
-              <li>
-                <Link href="/gallery" className="transition hover:text-ink">
-                  Community Gallery
-                </Link>
-              </li>
-              <li>
-                <Link href="/#faq" className="transition hover:text-ink">
-                  FAQ
-                </Link>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <p className="eyebrow">Open Source &amp; Privacy</p>
-            <ul className="mt-4 space-y-2.5 text-sm text-ink/65">
-              <li>
-                <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="font-medium text-ink underline underline-offset-4 transition hover:text-pop">
-                  View source on GitHub
+
+          {/* Column 3: Privacy & Open Source */}
+          <div className="text-center md:px-8">
+            <p className="font-script text-2xl text-cream">privacy &amp; craft</p>
+            <ul className="mt-5 space-y-2.5 text-xs leading-relaxed text-cream/70">
+              <li>MIT licensed · contributions welcome.</li>
+              <li>Raw captures auto-delete after 48 hours.</li>
+              <li>Gallery entries are explicit opt-in only.</li>
+              <li className="pt-1">
+                <a
+                  href="https://code-with-zeke-rho.vercel.app/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono text-[10px] uppercase tracking-[0.2em] text-cream/90 underline decoration-cream/35 underline-offset-4 transition hover:text-white hover:decoration-white"
+                >
+                  created by codewithzeke
                 </a>
               </li>
-              <li>MIT licensed. Contributions welcome.</li>
-              <li>Raw captures auto-delete after 48 hours. Gallery entries are explicit opt-in only.</li>
             </ul>
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-start justify-between gap-3 border-t border-hairline pt-6 text-xs text-ink/55 sm:flex-row sm:items-center">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <p className="font-mono tracking-wide">funshot · free &amp; open source</p>
-            <Link href="/privacy" className="transition hover:text-ink">
-              Privacy Policy
-            </Link>
-            <Link href="/terms" className="transition hover:text-ink">
-              Terms of Use
-            </Link>
-          </div>
-          <a
-            href="https://code-with-zeke-rho.vercel.app/"
-            target="_blank"
-            rel="noreferrer"
-            className="font-mono tracking-wide text-ink/75 underline-offset-4 transition hover:text-ink hover:underline"
-          >
-            created by codewithzeke
-          </a>
+        <div className="mt-12 border-t border-cream/10 pt-6 text-center font-mono text-[10px] uppercase tracking-[0.24em] text-cream/45">
+          funshot · free &amp; open source dual-column photobooth
         </div>
       </div>
     </footer>
