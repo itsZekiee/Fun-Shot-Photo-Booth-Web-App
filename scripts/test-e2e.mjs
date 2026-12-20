@@ -436,6 +436,26 @@ async function main() {
   assert(meRevoked.status === 401, `Expected 401 after logout, got ${meRevoked.status}`);
   console.log('✓ In-person kiosk lifecycle, QR digital copy, thermal analytics & session logout verified');
 
+  // 20. Business password signup & password login (works immediately with no custom domain)
+  const pwSlug = `e2e-cafe-pw-${Date.now().toString(36).slice(-5)}`;
+  const pwEmail = `${pwSlug}@example.com`;
+  const pwSignup = await req('/api/business/signup', {
+    method: 'POST',
+    json: { name: 'E2E Espresso Bar', slug: pwSlug, ownerEmail: pwEmail, password: 'strongpassword123' },
+  });
+  assert(pwSignup.status === 201 && pwSignup.data.signedIn === true, `Password signup failed: ${pwSignup.status}`);
+  const pwLogin = await req('/api/business/login', {
+    method: 'POST',
+    json: { email: pwEmail, password: 'strongpassword123' },
+  });
+  assert(pwLogin.status === 200 && pwLogin.data.signedIn === true, `Password login failed: ${pwLogin.status}`);
+  const pwBad = await req('/api/business/login', {
+    method: 'POST',
+    json: { email: pwEmail, password: 'wrongpassword' },
+  });
+  assert(pwBad.status === 401, `Expected 401 for wrong password, got ${pwBad.status}`);
+  console.log('✓ Business password signup & login verified');
+
   console.log('\nALL E2E CHECKS PASSED.');
 }
 

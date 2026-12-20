@@ -4,8 +4,8 @@ const isProd = process.env.NODE_ENV === 'production';
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  // Native/WASM Postgres drivers must not be bundled.
-  serverExternalPackages: ['pg', '@electric-sql/pglite'],
+  // Native/WASM Postgres drivers and SMTP mailer must not be bundled.
+  serverExternalPackages: ['pg', '@electric-sql/pglite', 'nodemailer'],
   async headers() {
     const globalHeaders = [
       // Cross-origin isolation => SharedArrayBuffer => multi-threaded ffmpeg.wasm.

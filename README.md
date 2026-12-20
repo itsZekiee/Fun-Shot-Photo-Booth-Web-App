@@ -22,7 +22,9 @@ With no env vars, local dev runs on **embedded Postgres (PGlite → `.data/pglit
 2. **Object Storage (S3 / Cloudflare R2):** Set `S3_*` (see [`.env.example`](.env.example)).
    * Configure bucket **CORS** to allow `PUT` and `GET` from your origin with `Content-Type` so pre-signed uploads and CORS-safe `<canvas>` exports never taint.
    * Raw captures and custom PNG frames stay private behind short-lived pre-signed GET URLs.
-3. **Automated Emails (Resend):** Set `RESEND_API_KEY`, `EMAIL_FROM`, and `APP_URL`.
+3. **Automated Emails (Gmail App Password / SMTP or Resend):**
+   * **No Custom Domain (Recommended for `*.vercel.app`):** Enable Google 2-Step Verification, generate a 16-character **App Password** at `myaccount.google.com/apppasswords`, and set `GMAIL_USER` + `GMAIL_APP_PASSWORD` (or generic `SMTP_HOST`/`SMTP_USER`/`SMTP_PASS`) in Vercel Environment Variables. This delivers business magic links, friend invites, and thank-you emails to **any** recipient with zero custom domain.
+   * **With a Custom Domain (Resend):** Set `RESEND_API_KEY`, `EMAIL_FROM`, and `NEXT_PUBLIC_APP_URL`.
    * `POST /api/sessions/:id/invite-email` sends the *"HI Frenny! You’re invited to join a funshot photobooth! 📸"* email.
    * `POST /api/b/:slug/feedback` (and `POST /api/sessions/:id/feedback`) automatically sends *"Thank you for trying funshot! 💖"* to Person 1 if an email address is on file.
 4. **48-Hour Cleanup (Free / Hobby-Compatible Long-Term Architecture):**

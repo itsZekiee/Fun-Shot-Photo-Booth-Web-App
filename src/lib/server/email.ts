@@ -1,5 +1,7 @@
-// Transactional email pipeline via Resend (https://resend.com) with clean dev fallback logging.
-// Uses native fetch so it stays zero-dependency and Serverless/Edge-friendly.
+// Transactional email pipeline supporting:
+// 1) Gmail App Password / generic SMTP via nodemailer (sends to ANY recipient with NO custom domain needed on Vercel)
+// 2) Resend (https://resend.com) for verified custom domains
+// 3) Clean zero-config dev console fallback when no provider env vars are set.
 
 import { ApiError } from './http';
 import { resolveServerOrigin } from '../inviteUrl';
@@ -26,8 +28,71 @@ export function resolveAppUrl(originHint?: string | null) {
 
 export interface EmailResult {
   sent: boolean;
-  provider: 'resend' | 'dev-log';
+  provider: 'smtp' | 'resend' | 'dev-log';
   id?: string;
+}
+
+interface SmtpConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  pass: string;
+  from: string;
+}
+
+function getSmtpConfig(): SmtpConfig | null {
+  const gmailUser = process.env.GMAIL_USER?.trim();
+  const gmailPass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, '').trim();
+  if (gmailUser && gmailPass) {
+    const customFrom = process.env.SMTP_FROM?.trim();
+    return {
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
+      user: gmailUser,
+      pass: gmailPass,
+      from: customFrom || `Fun Shot <${gmailUser}>`,
+    };
+  }
+
+  const host = process.env.SMTP_HOST?.trim();
+  const user = process.env.SMTP_USER?.trim();
+  const pass = process.env.SMTP_PASS?.trim();
+  if (host && user && pass) {
+    const port = Number(process.env.SMTP_PORT ?? 587) || 587;
+    const secureRaw = process.env.SMTP_SECURE?.trim().toLowerCase();
+    const secure = secureRaw ? secureRaw === 'true' || secureRaw === '1' : port === 465;
+    const from = process.env.SMTP_FROM?.trim() || process.env.EMAIL_FROM?.trim() || `Fun Shot <${user}>`;
+    return { host, port, secure, user, pass, from };
+  }
+  return null;
+}
+
+async function sendViaSmtp(
+  cfg: SmtpConfig,
+  payload: { to: string; subject: string; html: string; text: string },
+): Promise<EmailResult> {
+  const nodemailer = await import('nodemailer');
+  const transporter = nodemailer.createTransport({
+    host: cfg.host,
+    port: cfg.port,
+    secure: cfg.secure,
+    auth: { user: cfg.user, pass: cfg.pass },
+  });
+  try {
+    const info = await transporter.sendMail({
+      from: cfg.from,
+      to: payload.to,
+      subject: payload.subject,
+      html: payload.html,
+      text: payload.text,
+    });
+    return { sent: true, provider: 'smtp', id: info.messageId };
+  } catch (e: any) {
+    const msg = typeof e?.message === 'string' ? e.message.slice(0, 220) : 'SMTP delivery failed';
+    throw new ApiError(502, `Email delivery failed: ${msg}`);
+  }
 }
 
 async function sendViaResend(apiKey: string, from: string, payload: { to: string; subject: string; html: string; text: string }) {
@@ -48,6 +113,13 @@ async function sendViaResend(apiKey: string, from: string, payload: { to: string
 }
 
 async function deliver(payload: { to: string; subject: string; html: string; text: string }): Promise<EmailResult> {
+  // 1) Prefer Gmail / generic SMTP when configured (works on Vercel with NO custom domain!)
+  const smtp = getSmtpConfig();
+  if (smtp) {
+    return sendViaSmtp(smtp, payload);
+  }
+
+  // 2) Resend API
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const configuredFrom = process.env.EMAIL_FROM?.trim() || SANDBOX_FROM;
 

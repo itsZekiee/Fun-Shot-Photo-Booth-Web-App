@@ -2,14 +2,17 @@
 
 import Link from 'next/link';
 import { Suspense, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { api, ApiClientError } from '@/lib/client/api';
 
 function BusinessLoginInner() {
+  const router = useRouter();
   const params = useSearchParams();
   const urlError = params.get('error');
 
+  const [mode, setMode] = useState<'magic' | 'password'>('magic');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(urlError);
   const [sent, setSent] = useState<{ message: string; devVerifyUrl?: string } | null>(null);
@@ -19,13 +22,21 @@ function BusinessLoginInner() {
     setBusy(true);
     setError(null);
     try {
-      const res = await api<{ ok: boolean; message: string; devVerifyUrl?: string }>('/api/business/login', {
+      const res = await api<{ ok: boolean; signedIn?: boolean; message?: string; devVerifyUrl?: string }>('/api/business/login', {
         method: 'POST',
-        json: { email },
+        json: mode === 'password' ? { email, password } : { email },
       });
-      setSent({ message: res.message, devVerifyUrl: res.devVerifyUrl });
+      if (res.signedIn) {
+        router.push('/business');
+        router.refresh();
+        return;
+      }
+      setSent({
+        message: res.message ?? 'If an active account exists, a sign-in link has been sent.',
+        devVerifyUrl: res.devVerifyUrl,
+      });
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Could not request sign-in link.');
+      setError(err instanceof ApiClientError ? err.message : 'Could not sign in.');
     } finally {
       setBusy(false);
     }
@@ -36,10 +47,10 @@ function BusinessLoginInner() {
       <div className="text-center">
         <p className="eyebrow text-fiji">Fun Shot Business</p>
         <h1 className="mt-2.5 font-sans text-xl font-normal uppercase tracking-[0.24em] text-ink sm:text-2xl">
-          Sign In With Magic Link
+          Sign In to Your Kiosk
         </h1>
         <p className="mt-3 text-xs leading-[1.9] text-taupe sm:text-[13px]">
-          Enter your business email and we&apos;ll send a passwordless one-time link to open your dashboard.
+          Sign in with an emailed one-time magic link or your account password.
         </p>
       </div>
 
@@ -66,39 +77,91 @@ function BusinessLoginInner() {
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div>
-              <label htmlFor="login-email" className="block font-mono text-[10px] uppercase tracking-[0.2em] text-taupe">
-                Owner Email
-              </label>
-              <input
-                id="login-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@yourcafe.com"
-                className="field mt-2"
-              />
+          <>
+            <div className="mb-6 grid grid-cols-2 border border-hairline bg-mist p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('magic');
+                  setError(null);
+                }}
+                className={`py-2 font-mono text-[10px] uppercase tracking-[0.18em] transition ${
+                  mode === 'magic' ? 'bg-ink text-white' : 'text-taupe hover:text-ink'
+                }`}
+              >
+                Magic Link
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('password');
+                  setError(null);
+                }}
+                className={`py-2 font-mono text-[10px] uppercase tracking-[0.18em] transition ${
+                  mode === 'password' ? 'bg-ink text-white' : 'text-taupe hover:text-ink'
+                }`}
+              >
+                Password
+              </button>
             </div>
 
-            {error && (
-              <p role="alert" className="border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-                {error}
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div>
+                <label htmlFor="login-email" className="block font-mono text-[10px] uppercase tracking-[0.2em] text-taupe">
+                  Owner Email
+                </label>
+                <input
+                  id="login-email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@yourcafe.com"
+                  className="field mt-2"
+                />
+              </div>
+
+              {mode === 'password' && (
+                <div>
+                  <label htmlFor="login-password" className="block font-mono text-[10px] uppercase tracking-[0.2em] text-taupe">
+                    Password
+                  </label>
+                  <input
+                    id="login-password"
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    className="field mt-2"
+                  />
+                </div>
+              )}
+
+              {error && (
+                <p role="alert" className="border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+                  {error}
+                </p>
+              )}
+
+              <button type="submit" disabled={busy} className="fiji-btn min-h-[48px] w-full">
+                {busy
+                  ? mode === 'password'
+                    ? 'Signing In…'
+                    : 'Sending Link…'
+                  : mode === 'password'
+                    ? 'Sign In →'
+                    : 'Send Sign-In Link →'}
+              </button>
+
+              <p className="text-center text-xs text-taupe">
+                New venue?{' '}
+                <Link href="/business/signup" className="text-fiji underline underline-offset-4 hover:text-ink">
+                  Create a free kiosk account
+                </Link>
               </p>
-            )}
-
-            <button type="submit" disabled={busy} className="fiji-btn min-h-[48px] w-full">
-              {busy ? 'Sending Link…' : 'Send Sign-In Link →'}
-            </button>
-
-            <p className="text-center text-xs text-taupe">
-              New venue?{' '}
-              <Link href="/business/signup" className="text-fiji underline underline-offset-4 hover:text-ink">
-                Create a free kiosk account
-              </Link>
-            </p>
-          </form>
+            </form>
+          </>
         )}
       </div>
     </section>

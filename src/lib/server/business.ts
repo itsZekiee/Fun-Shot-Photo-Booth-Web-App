@@ -1,3 +1,4 @@
+import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
@@ -240,6 +241,33 @@ async function issueMagicLink(
   };
 }
 
+function hashPassword(password: string): string {
+  const salt = randomBytes(16);
+  const derived = scryptSync(password, salt, 32);
+  return `scrypt:${salt.toString('hex')}:${derived.toString('hex')}`;
+}
+
+function verifyPassword(password: string, stored: string | null | undefined): boolean {
+  if (!stored || !stored.startsWith('scrypt:')) return false;
+  const parts = stored.split(':');
+  if (parts.length !== 3) return false;
+  const salt = Buffer.from(parts[1], 'hex');
+  const expected = Buffer.from(parts[2], 'hex');
+  if (!salt.length || !expected.length) return false;
+  const derived = scryptSync(password, salt, expected.length);
+  return derived.length === expected.length && timingSafeEqual(derived, expected);
+}
+
+async function mintBusinessSession(businessId: string): Promise<string> {
+  const sessionToken = newToken();
+  await (await getDb()).query(
+    `INSERT INTO business_auth_tokens (business_id, token_hash, purpose, expires_at)
+     VALUES ($1, $2, 'SESSION', NOW() + INTERVAL '${SESSION_TTL_DAYS} days')`,
+    [businessId, hashToken(sessionToken)],
+  );
+  return sessionToken;
+}
+
 /* ============================================================================
  * SELF-SERVE SIGNUP, PASSWORDLESS MAGIC-LINK LOGIN, VERIFICATION & LOGOUT
  * ========================================================================== */
@@ -249,6 +277,7 @@ export async function signupBusiness(
     name?: unknown;
     slug?: unknown;
     ownerEmail?: unknown;
+    password?: unknown;
     businessType?: unknown;
     websiteUrl?: unknown;
   },
@@ -269,6 +298,14 @@ export async function signupBusiness(
 
   const ownerEmail = normalizeEmail(input.ownerEmail);
   if (!ownerEmail) throw new ApiError(400, 'Please enter a valid work email address.');
+
+  let passwordHash: string | null = null;
+  if (typeof input.password === 'string' && input.password.length > 0) {
+    if (input.password.length < 8 || input.password.length > 128) {
+      throw new ApiError(400, 'Password must be between 8 and 128 characters.');
+    }
+    passwordHash = hashPassword(input.password);
+  }
 
   const businessType =
     typeof input.businessType === 'string' && (BUSINESS_TYPES as readonly string[]).includes(input.businessType)
@@ -291,16 +328,58 @@ export async function signupBusiness(
 
   const rows = await db.query<BusinessRow>(
     `INSERT INTO businesses (
-       slug, name, owner_email, business_type, website_url, status, default_header_text
-     ) VALUES ($1, $2, $3, $4, $5, 'ACTIVE', $6)
+       slug, name, owner_email, password_hash, business_type, website_url, status, default_header_text
+     ) VALUES ($1, $2, $3, $4, $5, $6, 'ACTIVE', $7)
      RETURNING ${BUSINESS_COLS}`,
-    [slug, name, ownerEmail, businessType, websiteUrl, defaultHeader],
+    [slug, name, ownerEmail, passwordHash, businessType, websiteUrl, defaultHeader],
   );
   const biz = rows[0];
-  const email = await issueMagicLink(biz, true, originHint);
+
+  let emailResult: { sent: boolean; provider: 'smtp' | 'resend' | 'dev-log'; devVerifyUrl?: string; emailWarning?: string };
+  try {
+    emailResult = await issueMagicLink(biz, true, originHint);
+  } catch (err) {
+    if (!passwordHash) {
+      // Roll back newly created row so the owner isn't locked out by a stuck slug/email on delivery failure
+      await db.query(`DELETE FROM businesses WHERE id = $1`, [biz.id]).catch(() => {});
+      throw err;
+    }
+    emailResult = {
+      sent: false,
+      provider: 'resend',
+      emailWarning: err instanceof Error ? err.message : 'Welcome email could not be delivered.',
+    };
+  }
+
+  const sessionToken = passwordHash ? await mintBusinessSession(biz.id) : null;
   return {
     business: await mapBusinessRow(biz),
-    ...email,
+    sessionToken,
+    ...emailResult,
+  };
+}
+
+export async function loginBusinessWithPassword(emailRaw: unknown, passwordRaw: unknown) {
+  assertBusinessModeEnabled();
+  const email = normalizeEmail(emailRaw);
+  const password = typeof passwordRaw === 'string' ? passwordRaw : '';
+  if (!email || !password) throw new ApiError(400, 'Please enter your email and password.');
+
+  const rows = await (await getDb()).query<BusinessRow & { password_hash: string | null }>(
+    `SELECT ${BUSINESS_COLS}, password_hash FROM businesses WHERE owner_email = $1 LIMIT 1`,
+    [email],
+  );
+  const biz = rows[0];
+  if (!biz || !verifyPassword(password, biz.password_hash)) {
+    throw new ApiError(401, 'Invalid email or password.');
+  }
+  if (biz.status !== 'ACTIVE') {
+    throw new ApiError(403, 'This business account is currently suspended.', 'BUSINESS_SUSPENDED');
+  }
+  const sessionToken = await mintBusinessSession(biz.id);
+  return {
+    sessionToken,
+    business: await mapBusinessRow(biz),
   };
 }
 

@@ -670,7 +670,7 @@ export async function submitFeedback(s: SessionRow, input: FeedbackInput, origin
 
   // Automated thank-you email to Person 1 if an email address is on file
   let thankYouSent = false;
-  let emailProvider: 'resend' | 'dev-log' | null = null;
+  let emailProvider: 'smtp' | 'resend' | 'dev-log' | null = null;
   if (hostEmail) {
     try {
       const res = await sendHostThankYouEmail({

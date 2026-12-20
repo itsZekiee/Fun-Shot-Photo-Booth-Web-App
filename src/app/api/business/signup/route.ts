@@ -1,6 +1,6 @@
-import { NextRequest } from 'next/server';
-import { signupBusiness } from '@/lib/server/business';
-import { assertNotBot, json, rateLimit, readJson, route } from '@/lib/server/http';
+import { NextRequest, NextResponse } from 'next/server';
+import { attachBusinessSessionCookie, signupBusiness } from '@/lib/server/business';
+import { assertNotBot, rateLimit, readJson, route } from '@/lib/server/http';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,6 +9,11 @@ export const POST = route(async (req: NextRequest) => {
   const body = await readJson(req);
   assertNotBot(body);
   const originHint = req.headers.get('origin') || req.nextUrl.origin;
-  const result = await signupBusiness(body, originHint);
-  return json(result, 201);
+  const { sessionToken, ...publicResult } = await signupBusiness(body, originHint);
+  const res = NextResponse.json(
+    { ...publicResult, signedIn: !!sessionToken },
+    { status: 201, headers: { 'Cache-Control': 'no-store' } },
+  );
+  if (sessionToken) attachBusinessSessionCookie(res, sessionToken);
+  return res;
 });

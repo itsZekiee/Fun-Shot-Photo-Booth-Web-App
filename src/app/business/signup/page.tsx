@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { api, ApiClientError } from '@/lib/client/api';
 import { BUSINESS_TYPE_LABELS, BUSINESS_TYPES, type BusinessType } from '@/lib/ids';
@@ -14,10 +15,12 @@ function slugify(v: string) {
 }
 
 export default function BusinessSignupPage() {
+  const router = useRouter();
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
   const [ownerEmail, setOwnerEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [businessType, setBusinessType] = useState<BusinessType>('cafe');
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [busy, setBusy] = useState(false);
@@ -26,7 +29,10 @@ export default function BusinessSignupPage() {
     slug: string;
     email: string;
     provider: string;
+    sent: boolean;
+    signedIn: boolean;
     devVerifyUrl?: string;
+    emailWarning?: string;
   } | null>(null);
 
   const handleSubmit = async (e: FormEvent) => {
@@ -37,22 +43,34 @@ export default function BusinessSignupPage() {
       const res = await api<{
         business: { slug: string; ownerEmail: string };
         provider: string;
+        sent: boolean;
+        signedIn?: boolean;
         devVerifyUrl?: string;
+        emailWarning?: string;
       }>('/api/business/signup', {
         method: 'POST',
         json: {
           name,
           slug: slug || slugify(name),
           ownerEmail,
+          password: password.length > 0 ? password : undefined,
           businessType,
           websiteUrl: websiteUrl.trim() || undefined,
         },
       });
+      if (res.signedIn) {
+        router.push('/business');
+        router.refresh();
+        return;
+      }
       setDone({
         slug: res.business.slug,
         email: res.business.ownerEmail,
         provider: res.provider,
+        sent: res.sent,
+        signedIn: !!res.signedIn,
         devVerifyUrl: res.devVerifyUrl,
+        emailWarning: res.emailWarning,
       });
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Could not create business account.');
@@ -80,12 +98,9 @@ export default function BusinessSignupPage() {
                 Local Dev Mode (Console Email Fallback)
               </p>
               <p className="mt-1 text-xs text-taupe">
-                No Resend API key is configured locally. Use this one-click link to verify and open your dashboard:
+                No SMTP or Resend key is configured locally. Use this one-click link to verify and open your dashboard:
               </p>
-              <a
-                href={done.devVerifyUrl}
-                className="fiji-btn mt-3 w-full text-center"
-              >
+              <a href={done.devVerifyUrl} className="fiji-btn mt-3 w-full text-center">
                 Verify &amp; Open Dashboard →
               </a>
             </div>
@@ -197,18 +212,36 @@ export default function BusinessSignupPage() {
           </div>
         </div>
 
-        <div>
-          <label htmlFor="biz-website" className="block font-mono text-[10px] uppercase tracking-[0.2em] text-taupe">
-            Website or Instagram (Optional)
-          </label>
-          <input
-            id="biz-website"
-            type="text"
-            value={websiteUrl}
-            onChange={(e) => setWebsiteUrl(e.target.value)}
-            placeholder="https://yourcafe.com"
-            className="field mt-2"
-          />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label htmlFor="biz-password" className="block font-mono text-[10px] uppercase tracking-[0.2em] text-taupe">
+              Password (Optional · 8+ chars)
+            </label>
+            <input
+              id="biz-password"
+              type="password"
+              minLength={8}
+              maxLength={128}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Leave blank for magic link only"
+              className="field mt-2"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="biz-website" className="block font-mono text-[10px] uppercase tracking-[0.2em] text-taupe">
+              Website or Instagram (Optional)
+            </label>
+            <input
+              id="biz-website"
+              type="text"
+              value={websiteUrl}
+              onChange={(e) => setWebsiteUrl(e.target.value)}
+              placeholder="https://yourcafe.com"
+              className="field mt-2"
+            />
+          </div>
         </div>
 
         {error && (
@@ -224,7 +257,7 @@ export default function BusinessSignupPage() {
         <p className="text-center text-xs text-taupe">
           Already have a kiosk account?{' '}
           <Link href="/business/login" className="text-fiji underline underline-offset-4 hover:text-ink">
-            Sign in with magic link
+            Sign in
           </Link>
         </p>
       </form>
