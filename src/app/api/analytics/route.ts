@@ -38,9 +38,9 @@ export const POST = route(async (req: NextRequest) => {
   if (body.event === 'thermal_print_triggered') {
     const widthMm = Number(body.widthMm) === 80 ? 80 : 58;
     const ditherMode =
-      typeof body.ditherMode === 'string' && ['atkinson', 'floyd_steinberg', 'threshold'].includes(body.ditherMode)
+      typeof body.ditherMode === 'string' && ['color', 'grayscale', 'atkinson', 'floyd_steinberg', 'threshold'].includes(body.ditherMode)
         ? body.ditherMode
-        : 'atkinson';
+        : 'color';
     const method =
       typeof body.method === 'string' && ['browser', 'webusb', 'bluetooth'].includes(body.method)
         ? body.method

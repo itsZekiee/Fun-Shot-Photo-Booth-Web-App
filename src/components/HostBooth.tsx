@@ -6,6 +6,7 @@ import { compressCustomFrame } from '@/lib/client/media';
 import { columnUrls, type SessionView } from '@/lib/client/types';
 import { useImages, useSingleImage } from '@/lib/client/useImages';
 import { getLayoutManifest } from '@/lib/frames/geometry';
+import { loadThemeFonts, renderStrip } from '@/lib/frames/render';
 import { getTheme } from '@/lib/frames/themes';
 import { buildClientInviteUrl } from '@/lib/inviteUrl';
 import { getThemeRowCount, type DynamicFrameTemplate, type FilterId } from '@/lib/ids';
@@ -14,6 +15,7 @@ import { FrameCustomizerControls, type CustomizerValues } from './FrameCustomize
 import { MusicPicker, type MusicSelection } from './MusicPicker';
 import { FilterChips, ThemeChips } from './StylePickers';
 import { StripCanvas } from './StripCanvas';
+import { ThermalPrintModal } from './ThermalPrintModal';
 
 function buildCustomizerValues(s: SessionView): CustomizerValues {
   const t = getTheme(s.frameTemplateId);
@@ -50,6 +52,7 @@ export function HostBooth({ id }: { id: string }) {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [mobileTab, setMobileTab] = useState<'invite' | 'style' | 'song'>('invite');
   const [canShare, setCanShare] = useState(false);
+  const [thermalOpen, setThermalOpen] = useState(false);
   const initializedStudio = useRef(false);
   const skipFirstSave = useRef(true);
 
@@ -465,6 +468,13 @@ export function HostBooth({ id }: { id: string }) {
                     ? 'Save failed'
                     : 'Locked for P2'}
             </p>
+            <button
+              type="button"
+              onClick={() => setThermalOpen(true)}
+              className="fiji-btn mt-4 min-h-[46px] w-full"
+            >
+              Print Now · Color / Thermal
+            </button>
           </div>
 
           <div className="space-y-6">
@@ -611,84 +621,69 @@ export function HostBooth({ id }: { id: string }) {
               <MusicPicker initial={session.music} onChange={setMusic} />
             </section>
 
-            {/* 3. Automated Person 2 Invite Email */}
+            {/* 3. Automated Person 2 Invite Email — Temporarily Unavailable */}
             {session.status !== 'COMPLETED' && (
-              <form onSubmit={sendInvite} className={`panel space-y-4 ${mobileTab === 'invite' ? 'block' : 'hidden lg:block'}`}>
-                <div>
-                  <p className="eyebrow">instant funshot email invite</p>
-                  <h3 className="mt-1 font-display text-2xl font-semibold">Send Invite Email</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-ink/65">
-                    Send your friend a warm <strong>funshot</strong> email with a direct button to open `{inviteUrl}`. Add your email too to receive a thank-you copy &amp; strip link after completion.
-                  </p>
+              <section
+                aria-disabled="true"
+                className={`panel space-y-4 opacity-75 ${mobileTab === 'invite' ? 'block' : 'hidden lg:block'}`}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="eyebrow">instant funshot email invite</p>
+                    <h3 className="mt-1 font-display text-2xl font-semibold">Send Invite Email</h3>
+                  </div>
+                  <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-800">
+                    Temporarily Unavailable
+                  </span>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block text-xs text-ink/65">
-                    Friend&apos;s email (Person 2) *
+                <p className="border border-hairline bg-mist px-3.5 py-2.5 text-xs leading-relaxed text-ink/70">
+                  Email invites are temporarily unavailable. Please use <strong>Copy Link</strong> or <strong>Share</strong> above to send your invite directly to Person 2.
+                </p>
+
+                <fieldset disabled className="space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-xs text-ink/55">
+                      Friend&apos;s email (Person 2) *
+                      <input
+                        type="email"
+                        value={p2Email}
+                        onChange={(e) => setP2Email(e.target.value)}
+                        placeholder="frenny@example.com"
+                        className="field mt-1 cursor-not-allowed bg-mist/70"
+                      />
+                    </label>
+                    <label className="block text-xs text-ink/55">
+                      Your email (optional, for thank-you link)
+                      <input
+                        type="email"
+                        value={p1Email}
+                        onChange={(e) => setP1Email(e.target.value)}
+                        placeholder="you@example.com"
+                        className="field mt-1 cursor-not-allowed bg-mist/70"
+                      />
+                    </label>
+                  </div>
+
+                  <label className="block text-xs text-ink/55">
+                    Your display name (optional)
                     <input
-                      type="email"
-                      required
-                      value={p2Email}
-                      onChange={(e) => setP2Email(e.target.value)}
-                      placeholder="frenny@example.com"
-                      className="field mt-1"
+                      type="text"
+                      maxLength={60}
+                      value={senderName}
+                      onChange={(e) => setSenderName(e.target.value)}
+                      placeholder="e.g. Zeke"
+                      className="field mt-1 cursor-not-allowed bg-mist/70"
                     />
                   </label>
-                  <label className="block text-xs text-ink/65">
-                    Your email (optional, for thank-you link)
-                    <input
-                      type="email"
-                      value={p1Email}
-                      onChange={(e) => setP1Email(e.target.value)}
-                      placeholder="you@example.com"
-                      className="field mt-1"
-                    />
-                  </label>
-                </div>
 
-                <label className="block text-xs text-ink/65">
-                  Your display name (optional)
-                  <input
-                    type="text"
-                    maxLength={60}
-                    value={senderName}
-                    onChange={(e) => setSenderName(e.target.value)}
-                    placeholder="e.g. Zeke"
-                    className="field mt-1"
-                  />
-                </label>
-
-                <input
-                  type="text"
-                  name="website"
-                  value={honeypot}
-                  onChange={(e) => setHoneypot(e.target.value)}
-                  tabIndex={-1}
-                  autoComplete="off"
-                  aria-hidden="true"
-                  className="sr-only"
-                />
-
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <button type="submit" className="pop-btn" disabled={sendingEmail || !p2Email.trim()}>
-                    {sendingEmail ? 'Sending invite…' : session.inviteSentAt ? 'Resend Invite Email' : 'Send Invite Email 📸'}
-                  </button>
-                  {session.inviteSentAt && !emailStatus && (
-                    <span className="font-mono text-[11px] text-ink/55">Last sent to {session.p2Email}</span>
-                  )}
-                </div>
-
-                {emailStatus && (
-                  <p role="status" className="rounded-xl border border-hairline bg-cream p-3 text-xs text-ink">
-                    ✓ {emailStatus}
-                  </p>
-                )}
-                {emailError && (
-                  <p role="alert" className="text-xs text-pop">
-                    {emailError}
-                  </p>
-                )}
-              </form>
+                  <div className="pt-1">
+                    <button type="button" disabled className="pop-btn cursor-not-allowed">
+                      Send Invite Email (Unavailable)
+                    </button>
+                  </div>
+                </fieldset>
+              </section>
             )}
 
             <button type="button" className="ghost-btn" onClick={deleteAll}>
@@ -696,6 +691,57 @@ export function HostBooth({ id }: { id: string }) {
             </button>
           </div>
         </div>
+      )}
+
+      {!draft && (
+        <ThermalPrintModal
+          open={thermalOpen}
+          onClose={() => setThermalOpen(false)}
+          buildSourceCanvas={async () => {
+            await loadThemeFonts(themeId, values.fontFamily);
+            const canvas = document.createElement('canvas');
+            const hasPartner = partnerImgs.some(Boolean);
+            renderStrip(
+              canvas,
+              {
+                themeId,
+                filter,
+                left: mineImgs,
+                right: hasPartner ? partnerImgs : mineImgs,
+                header: values.header,
+                footer: values.footer,
+                fontFamily: values.fontFamily,
+                fontSize: values.fontSize,
+                textColor: values.textColor,
+                align: values.align,
+                customFrameImage: customFrameImg,
+                customFrameMode: values.customFrameMode,
+                frameBgColor: values.frameBgColor,
+                showDateStamp: values.showDateStamp,
+                date: new Date(),
+                songTitle: music.audio?.title ?? null,
+              },
+              1,
+            );
+            return canvas;
+          }}
+          footer={null}
+          onPrinted={({ widthMm, ditherMode, method }) => {
+            void fetch('/api/analytics', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                event: 'thermal_print_triggered',
+                widthMm,
+                ditherMode,
+                method,
+                themeId,
+                sessionId: id,
+              }),
+              keepalive: true,
+            }).catch(() => {});
+          }}
+        />
       )}
     </div>
   );

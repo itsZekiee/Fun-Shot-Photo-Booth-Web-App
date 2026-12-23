@@ -307,13 +307,13 @@ export function ColumnShooter({
             {/* LAYER 3 (z-30): Interactive HUD, Countdown & Flash */}
             {count !== null && (
               <div
-                key={count}
+                key={`count-${count}`}
                 className="count-pop pointer-events-none absolute inset-0 z-30 grid place-items-center bg-black/25 font-sans text-7xl font-extrabold text-white sm:text-8xl"
               >
                 {count}
               </div>
             )}
-            {flash > 0 && <div key={flash} className="flash pointer-events-none absolute inset-0 z-30 bg-white" />}
+            {flash > 0 && <div key={`flash-${flash}`} className="flash pointer-events-none absolute inset-0 z-30 bg-white" />}
             <span className="pointer-events-none absolute left-2 top-2 z-30 rounded-full bg-pop px-2.5 py-1 font-mono text-[10px] font-bold tracking-wider text-white shadow">
               {prefix}
               {r + 1} · LIVE

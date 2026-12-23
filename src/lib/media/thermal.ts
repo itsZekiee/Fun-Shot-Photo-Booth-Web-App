@@ -3,7 +3,7 @@
 import { drawQrToCanvas } from './qrcode';
 
 export type PrinterWidthMm = 58 | 80;
-export type DitherMode = 'atkinson' | 'floyd_steinberg' | 'threshold';
+export type DitherMode = 'color' | 'grayscale' | 'floyd_steinberg' | 'atkinson' | 'threshold';
 
 export interface ThermalReceiptFooter {
   logoImage?: HTMLImageElement | HTMLCanvasElement | null;
@@ -18,6 +18,8 @@ export interface ThermalRasterOptions {
   ditherMode: DitherMode;
   /** Contrast multiplier: 0.6 – 1.6 (default 1.0) */
   contrast?: number;
+  /** Brightness multiplier: 0.7 – 1.4 (default 1.0) */
+  brightness?: number;
   footer?: ThermalReceiptFooter | null;
 }
 
@@ -25,9 +27,10 @@ export interface ThermalRasterResult {
   width: number;
   height: number;
   widthMm: PrinterWidthMm;
-  /** 1-bit pixel matrix (length = width * height): 1 = black (burn dot), 0 = white (paper) */
+  ditherMode: DitherMode;
+  /** 1-bit pixel matrix (length = width * height): 1 = black (burn dot), 0 = white (paper) for raw ESC/POS */
   bits: Uint8Array;
-  /** Preview <canvas> containing pure black (#000) and white (#FFF) pixels */
+  /** Preview & OS-print <canvas> (smooth grayscale in 'grayscale' mode, or pure 1-bit B&W in dither modes) */
   canvas: HTMLCanvasElement;
   /** Execution duration in milliseconds */
   durationMs: number;
@@ -37,9 +40,9 @@ export function printerDotsForWidth(widthMm: PrinterWidthMm): number {
   return widthMm === 80 ? 576 : 384;
 }
 
-function clampContrast(v: number | undefined): number {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return 1.0;
-  return Math.min(1.6, Math.max(0.6, v));
+function clamp(v: number | undefined, min: number, max: number, fallback: number): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return fallback;
+  return Math.min(max, Math.max(min, v));
 }
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
@@ -73,13 +76,12 @@ function renderFooterCanvas(width: number, footer: ThermalReceiptFooter): HTMLCa
   const promo = footer.promoMessage?.trim().slice(0, 80) || '';
   const qrUrl = footer.qrUrl?.trim() || '';
 
-  // Measure height using a scratch canvas
   const scratch = document.createElement('canvas');
   scratch.width = width;
   scratch.height = 10;
   const mctx = scratch.getContext('2d')!;
 
-  let h = 22; // top dashed separator padding
+  let h = 22;
   let logoDrawW = 0;
   let logoDrawH = 0;
   if (footer.logoImage) {
@@ -98,7 +100,6 @@ function renderFooterCanvas(width: number, footer: ThermalReceiptFooter): HTMLCa
   mctx.font = `700 ${titleSize}px sans-serif`;
   const titleLines = shopName ? wrapText(mctx, shopName, maxTextW) : [];
   if (titleLines.length) h += titleLines.length * (titleSize + 6) + 6;
-
   if (dateText) h += metaSize + 10;
 
   mctx.font = `600 ${bodySize}px sans-serif`;
@@ -108,7 +109,7 @@ function renderFooterCanvas(width: number, footer: ThermalReceiptFooter): HTMLCa
   const qrBoxSize = qrUrl ? (isWide ? 220 : 180) : 0;
   if (qrUrl) h += qrBoxSize + 36;
 
-  h += 24; // bottom paper feed margin
+  h += 24;
 
   const out = document.createElement('canvas');
   out.width = width;
@@ -117,7 +118,6 @@ function renderFooterCanvas(width: number, footer: ThermalReceiptFooter): HTMLCa
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, width, out.height);
 
-  // Dashed cut/header rule
   let y = 14;
   ctx.save();
   ctx.strokeStyle = '#000000';
@@ -175,8 +175,9 @@ function renderFooterCanvas(width: number, footer: ThermalReceiptFooter): HTMLCa
 
 /**
  * Pure client-side thermal receipt rasterizer.
- * Converts any strip canvas (e.g. 1200×3200) to a crisp 1-bit monochrome bitmap at 384px (58mm) or 576px (80mm)
- * using Atkinson, Floyd-Steinberg, or Threshold dithering, plus an optional non-dithered sharp footer + QR code.
+ * - Supports smooth B&W grayscale (best for OS print drivers like macOS/Windows/iPad/Phomemo)
+ *   AND 1-bit dithering (Floyd-Steinberg, Atkinson, Threshold) with gentle shadow gamma lift so faces stay natural.
+ * - Always computes a crisp 1-bit `bits` array so raw WebUSB/Bluetooth ESC/POS printers work in any mode.
  */
 export function rasterizeForThermal(
   sourceCanvas: HTMLCanvasElement,
@@ -187,7 +188,9 @@ export function rasterizeForThermal(
   const srcW = Math.max(1, sourceCanvas.width);
   const srcH = Math.max(1, sourceCanvas.height);
   const stripH = Math.max(1, Math.round((srcH * targetW) / srcW));
-  const contrast = clampContrast(options.contrast);
+  const contrast = clamp(options.contrast, 0.6, 1.6, 1.0);
+  const brightness = clamp(options.brightness, 0.7, 1.4, 1.0);
+  const mode = options.ditherMode;
 
   // 1. Scale photo strip cleanly to target thermal dot width
   const work = document.createElement('canvas');
@@ -204,27 +207,32 @@ export function rasterizeForThermal(
   const rgba = imgData.data;
   const n = targetW * stripH;
 
-  // 2. Luminance grayscale (0.299R + 0.587G + 0.114B) + contrast bias around 128
-  const lum = new Float32Array(n);
+  // 2. Luminance grayscale + gentle shadow-opening gamma lift + brightness/contrast so faces don't crush to black
+  const grayOrig = new Float32Array(n);
+  const gammaExp = 0.86; // lifts crushed indoor shadows slightly for thermal paper
   for (let i = 0, p = 0; i < n; i++, p += 4) {
     const a = rgba[p + 3] / 255;
     const r = rgba[p] * a + 255 * (1 - a);
     const g = rgba[p + 1] * a + 255 * (1 - a);
     const b = rgba[p + 2] * a + 255 * (1 - a);
-    const gray = 0.299 * r + 0.587 * g + 0.114 * b;
-    const adjusted = (gray - 128) * contrast + 128;
-    lum[i] = adjusted < 0 ? 0 : adjusted > 255 ? 255 : adjusted;
+    const baseGray = 0.299 * r + 0.587 * g + 0.114 * b;
+    // Apply gamma lift only to midtones/shadows (keep deep black borders crisp)
+    const lifted = baseGray > 18 ? Math.pow(baseGray / 255, gammaExp) * 255 : baseGray;
+    const adjusted = ((lifted * brightness) - 128) * contrast + 128;
+    grayOrig[i] = adjusted < 0 ? 0 : adjusted > 255 ? 255 : adjusted;
   }
 
-  // 3. 1-bit dithering on the photo strip
+  // 3. Always produce 1-bit dithered bits (needed for direct ESC/POS and 1-bit preview modes)
+  const lum = new Float32Array(grayOrig);
   const stripBits = new Uint8Array(n);
-  const mode = options.ditherMode;
+  const bitAlgo: 'floyd_steinberg' | 'atkinson' | 'threshold' =
+    mode === 'color' || mode === 'grayscale' ? 'floyd_steinberg' : mode;
 
-  if (mode === 'threshold') {
+  if (bitAlgo === 'threshold') {
     for (let i = 0; i < n; i++) {
       stripBits[i] = lum[i] < 128 ? 1 : 0;
     }
-  } else if (mode === 'floyd_steinberg') {
+  } else if (bitAlgo === 'floyd_steinberg') {
     for (let y = 0; y < stripH; y++) {
       const rowOff = y * targetW;
       for (let x = 0; x < targetW; x++) {
@@ -243,7 +251,7 @@ export function rasterizeForThermal(
       }
     }
   } else {
-    // Atkinson dithering (distributes 6/8 of error — preserves midtone skin clarity on thermal paper)
+    // Atkinson dithering (preserves bright highlights on thermal paper)
     for (let y = 0; y < stripH; y++) {
       const rowOff = y * targetW;
       for (let x = 0; x < targetW; x++) {
@@ -267,7 +275,7 @@ export function rasterizeForThermal(
     }
   }
 
-  // 4. Optional crisp monochrome footer (sharp threshold so QR modules & text never blur)
+  // 4. Optional receipt footer (strictly omitted when footer is null/empty)
   const hasFooter = !!(
     options.footer &&
     (options.footer.logoImage ||
@@ -279,10 +287,11 @@ export function rasterizeForThermal(
 
   let footerH = 0;
   let footerBits: Uint8Array | null = null;
+  let footerCanvas: HTMLCanvasElement | null = null;
   if (hasFooter && options.footer) {
-    const fCanvas = renderFooterCanvas(targetW, options.footer);
-    footerH = fCanvas.height;
-    const fData = fCanvas.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, targetW, footerH).data;
+    footerCanvas = renderFooterCanvas(targetW, options.footer);
+    footerH = footerCanvas.height;
+    const fData = footerCanvas.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, targetW, footerH).data;
     const fn = targetW * footerH;
     footerBits = new Uint8Array(fn);
     for (let i = 0, p = 0; i < fn; i++, p += 4) {
@@ -292,32 +301,78 @@ export function rasterizeForThermal(
     }
   }
 
-  // 5. Merge into final 1-bit bitmap and pure B&W preview canvas
+  // 5. Merge into final 1-bit bitmap and output preview/print canvas
   const totalH = stripH + footerH;
   const bits = new Uint8Array(targetW * totalH);
   bits.set(stripBits, 0);
   if (footerBits) bits.set(footerBits, stripBits.length);
 
   const outCanvas = document.createElement('canvas');
-  outCanvas.width = targetW;
-  outCanvas.height = totalH;
-  const octx = outCanvas.getContext('2d')!;
-  const outImg = octx.createImageData(targetW, totalH);
-  const outData = outImg.data;
-  for (let i = 0, p = 0; i < bits.length; i++, p += 4) {
-    const v = bits[i] ? 0 : 255;
-    outData[p] = v;
-    outData[p + 1] = v;
-    outData[p + 2] = v;
-    outData[p + 3] = 255;
+
+  if (mode === 'color') {
+    // High-resolution full-color canvas for color photo/inkjet/ZINK/OS printers
+    const outW = Math.min(srcW, Math.max(targetW * 2, 1080));
+    const outStripH = Math.max(1, Math.round((srcH * outW) / srcW));
+    const outFooterH = footerCanvas ? Math.round((footerCanvas.height * outW) / targetW) : 0;
+    outCanvas.width = outW;
+    outCanvas.height = outStripH + outFooterH;
+    const octx = outCanvas.getContext('2d', { willReadFrequently: true })!;
+    octx.fillStyle = '#FFFFFF';
+    octx.fillRect(0, 0, outW, outCanvas.height);
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = 'high';
+    octx.drawImage(sourceCanvas, 0, 0, srcW, srcH, 0, 0, outW, outStripH);
+
+    if (Math.abs(brightness - 1) > 0.005 || Math.abs(contrast - 1) > 0.005) {
+      const cImg = octx.getImageData(0, 0, outW, outStripH);
+      const cd = cImg.data;
+      for (let p = 0; p < cd.length; p += 4) {
+        for (let ch = 0; ch < 3; ch++) {
+          const v = (cd[p + ch] * brightness - 128) * contrast + 128;
+          cd[p + ch] = v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
+        }
+      }
+      octx.putImageData(cImg, 0, 0);
+    }
+
+    if (footerCanvas && outFooterH > 0) {
+      octx.drawImage(footerCanvas, 0, 0, targetW, footerCanvas.height, 0, outStripH, outW, outFooterH);
+    }
+  } else {
+    outCanvas.width = targetW;
+    outCanvas.height = totalH;
+    const octx = outCanvas.getContext('2d')!;
+    const outImg = octx.createImageData(targetW, totalH);
+    const outData = outImg.data;
+
+    if (mode === 'grayscale') {
+      for (let i = 0, p = 0; i < n; i++, p += 4) {
+        const v = Math.round(grayOrig[i]);
+        outData[p] = v;
+        outData[p + 1] = v;
+        outData[p + 2] = v;
+        outData[p + 3] = 255;
+      }
+      octx.putImageData(outImg, 0, 0);
+      if (footerCanvas) octx.drawImage(footerCanvas, 0, stripH);
+    } else {
+      for (let i = 0, p = 0; i < bits.length; i++, p += 4) {
+        const v = bits[i] ? 0 : 255;
+        outData[p] = v;
+        outData[p + 1] = v;
+        outData[p + 2] = v;
+        outData[p + 3] = 255;
+      }
+      octx.putImageData(outImg, 0, 0);
+    }
   }
-  octx.putImageData(outImg, 0, 0);
 
   const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   return {
     width: targetW,
     height: totalH,
     widthMm: options.widthMm,
+    ditherMode: mode,
     bits,
     canvas: outCanvas,
     durationMs: Math.round((t1 - t0) * 10) / 10,
@@ -351,7 +406,8 @@ export function printThermalViaBrowser(result: ThermalRasterResult): Promise<voi
     img.style.width = '100%';
     img.style.height = 'auto';
     img.style.display = 'block';
-    img.style.imageRendering = 'pixelated';
+    img.style.imageRendering =
+      result.ditherMode === 'color' || result.ditherMode === 'grayscale' ? 'auto' : 'pixelated';
     root.appendChild(img);
     document.body.appendChild(root);
     document.body.classList.add('fs-printing-receipt');
@@ -370,7 +426,6 @@ export function printThermalViaBrowser(result: ThermalRasterResult): Promise<voi
     window.addEventListener('afterprint', cleanup);
     const trigger = () => {
       window.print();
-      // Fallback cleanup for browsers that do not reliably fire afterprint
       setTimeout(cleanup, 1500);
     };
 

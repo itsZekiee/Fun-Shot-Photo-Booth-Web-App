@@ -111,12 +111,15 @@ body {
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
   }
   body.fs-printing-receipt > #fs-thermal-print-root img {
     display: block !important;
     width: 100% !important;
     height: auto !important;
-    image-rendering: pixelated;
     page-break-inside: avoid;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
   }
 }

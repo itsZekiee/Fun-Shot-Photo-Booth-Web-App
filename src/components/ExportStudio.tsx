@@ -268,7 +268,7 @@ export function ExportStudio({ slug, session, onDeleted }: Props) {
                 disabled={!!busy || !ready}
                 onClick={() => setThermalOpen(true)}
               >
-                Print Receipt (58/80mm)
+                Print Photo (Color / B&amp;W)
               </button>
             </div>
             {progress && (
@@ -332,12 +332,7 @@ export function ExportStudio({ slug, session, onDeleted }: Props) {
           renderStrip(canvas, state, 1);
           return canvas;
         }}
-        footer={{
-          shopName: header || 'FUN SHOT',
-          dateText: date.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
-          promoMessage: footer || null,
-          qrUrl: typeof window !== 'undefined' ? `${window.location.origin}/b/${slug}` : null,
-        }}
+        footer={null}
         onPrinted={({ widthMm, ditherMode, method }) => {
           void fetch('/api/analytics', {
             method: 'POST',

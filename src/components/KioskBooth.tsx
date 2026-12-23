@@ -59,6 +59,7 @@ export function KioskBooth({ kiosk }: { kiosk: PublicKioskConfig }) {
   const [viewMode, setViewMode] = useState<'thermal' | 'color'>('thermal');
   const [colorDataUrl, setColorDataUrl] = useState<string | null>(null);
   const [thermalResult, setThermalResult] = useState<ThermalRasterResult | null>(null);
+  const [colorPrintResult, setColorPrintResult] = useState<ThermalRasterResult | null>(null);
   const [printing, setPrinting] = useState<string | null>(null);
   const [printNote, setPrintNote] = useState<string | null>(null);
   const [resetSecondsLeft, setResetSecondsLeft] = useState<number>(kiosk.autoResetSec);
@@ -109,6 +110,7 @@ export function KioskBooth({ kiosk }: { kiosk: PublicKioskConfig }) {
     setCapturedPreviews({});
     setColorDataUrl(null);
     setThermalResult(null);
+    setColorPrintResult(null);
     setShareSlug(null);
     sessionRef.current = null;
     setShotIdx(0);
@@ -161,10 +163,10 @@ export function KioskBooth({ kiosk }: { kiosk: PublicKioskConfig }) {
   useEffect(() => {
     if (phase !== 'result') return;
     if (thermalCanvasRef.current && thermalResult) {
-      thermalCanvasRef.current.width = thermalResult.width;
-      thermalCanvasRef.current.height = thermalResult.height;
+      thermalCanvasRef.current.width = thermalResult.canvas.width;
+      thermalCanvasRef.current.height = thermalResult.canvas.height;
       const ctx = thermalCanvasRef.current.getContext('2d')!;
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = true;
       ctx.drawImage(thermalResult.canvas, 0, 0);
     }
     if (qrCanvasRef.current && shareSlug && typeof window !== 'undefined') {
@@ -261,19 +263,26 @@ export function KioskBooth({ kiosk }: { kiosk: PublicKioskConfig }) {
       setColorDataUrl(fullCanvas.toDataURL('image/jpeg', 0.92));
 
       const digitalUrl = typeof window !== 'undefined' ? `${window.location.origin}/b/${sess.shareSlug}` : null;
+      const receiptFooter = {
+        logoImage: logoImg,
+        shopName: kiosk.name,
+        dateText: new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
+        promoMessage: kiosk.defaultFooterText || null,
+        qrUrl: kiosk.showQrOnReceipt ? digitalUrl : null,
+      };
       const thermal = rasterizeForThermal(fullCanvas, {
         widthMm: kiosk.printerWidthMm,
         ditherMode: kiosk.ditherMode,
         contrast: kiosk.thermalContrast,
-        footer: {
-          logoImage: logoImg,
-          shopName: kiosk.name,
-          dateText: new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
-          promoMessage: kiosk.defaultFooterText || null,
-          qrUrl: kiosk.showQrOnReceipt ? digitalUrl : null,
-        },
+        footer: receiptFooter,
+      });
+      const colorPrint = rasterizeForThermal(fullCanvas, {
+        widthMm: kiosk.printerWidthMm,
+        ditherMode: 'color',
+        footer: receiptFooter,
       });
       setThermalResult(thermal);
+      setColorPrintResult(colorPrint);
       setPhase('result');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to finish strip.');
@@ -373,16 +382,17 @@ export function KioskBooth({ kiosk }: { kiosk: PublicKioskConfig }) {
   };
 
   const triggerPrint = async (method: 'browser' | 'webusb' | 'bluetooth') => {
-    if (!thermalResult || printing) return;
+    const activeResult = method === 'browser' && viewMode === 'color' ? colorPrintResult ?? thermalResult : thermalResult;
+    if (!activeResult || printing) return;
     setPrinting(method);
     setPrintNote(null);
     setError(null);
     try {
-      if (method === 'webusb') await printEscPosViaWebUsb(thermalResult);
-      else if (method === 'bluetooth') await printEscPosViaBluetooth(thermalResult);
-      else await printThermalViaBrowser(thermalResult);
+      if (method === 'webusb') await printEscPosViaWebUsb(activeResult);
+      else if (method === 'bluetooth') await printEscPosViaBluetooth(activeResult);
+      else await printThermalViaBrowser(activeResult);
       logThermalPrint(method);
-      setPrintNote('Receipt sent to printer ✓');
+      setPrintNote(method === 'browser' && viewMode === 'color' ? 'Color strip sent to printer ✓' : 'Receipt sent to printer ✓');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Printer unavailable — guests can still scan the QR code for their digital copy.');
     } finally {
@@ -671,7 +681,6 @@ export function KioskBooth({ kiosk }: { kiosk: PublicKioskConfig }) {
                 <canvas
                   ref={thermalCanvasRef}
                   className="block h-auto w-full"
-                  style={{ imageRendering: 'pixelated' }}
                 />
               </div>
             ) : (
@@ -699,7 +708,11 @@ export function KioskBooth({ kiosk }: { kiosk: PublicKioskConfig }) {
                 disabled={!thermalResult || !!printing}
                 className="fiji-btn min-h-[58px] w-full text-sm"
               >
-                {printing === 'browser' ? 'Opening Print Dialog…' : `Print Receipt (${kiosk.printerWidthMm}mm)`}
+                {printing === 'browser'
+                  ? 'Opening Print Dialog…'
+                  : viewMode === 'color'
+                    ? `Print Color Strip (${kiosk.printerWidthMm}mm)`
+                    : `Print B&W Receipt (${kiosk.printerWidthMm}mm)`}
               </button>
 
               {caps.anyDirect && (
